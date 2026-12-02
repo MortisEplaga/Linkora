@@ -76,13 +76,14 @@
                         <button class="compare-remove-btn" data-i18n-title="compare_remove"
                                 onclick="removeFromCompare(@p.Id)">✕</button>
                         <a href="/Product/Details/@p.Id" class="compare-product-img-wrap">
-                            <img src="@Linkora.Services.ProductThumbnails.Url(p.AvatarUrl)"
-                                 alt="@p.Name"
-                                 onerror="this.src='/img/no-photo.svg'" />
-                            @if (p.MediaCount > 1)
+                            @await Html.PartialAsync("_CardMediaCarousel", new CardMediaCarouselModel
                             {
-                                <div class="compare-img-counter">1 / @p.MediaCount</div>
-                            }
+                                Media = Linkora.Services.ProductThumbnails.CardMedia(
+                                    new Product { Media = p.Media, AvatarUrl = p.AvatarUrl }, 8),
+                                Alt = p.Name,
+                                ShowDots = true,
+                                ShowCounter = true
+                            })
                         </a>
                         <div class="compare-product-price">
                             @(p.Price.HasValue ? p.Price.Value.ToString("N2") + " €" : "—")

@@ -5,9 +5,7 @@
     ViewData["Title"] = p.Name;
 }
 
-    <link rel="stylesheet" href="~/css/details.css" />
-
-<div class="details-page">
+    <div class="details-page">
 
     <div class="details-main">
 
@@ -19,19 +17,73 @@
             : new List<ProductMedia> { new() { FilePath = "/img/no-photo.svg", MediaType = "image" } });
         }
         <div class="details-gallery">
-            @if (mediaList[0].MediaType == "video")
+            <div class="dg-viewport" id="dgViewport">
+                <div class="dg-track" id="dgTrack">
+                    @for (int i = 0; i < mediaList.Count; i++)
+                    {
+                        var dm = mediaList[i];
+                        <div class="dg-slide">
+                            @if (dm.MediaType == "video")
+                            {
+                                @if (i == 0)
+                                {
+                                    <video class="dg-media" src="@dm.FilePath" controls muted playsinline preload="metadata"></video>
+                                }
+                                else
+                                {
+                                    <video class="dg-media" data-src="@dm.FilePath" controls muted playsinline preload="none"></video>
+                                }
+                            }
+                            else if (i == 0)
+                            {
+                                <img class="dg-media" src="@dm.FilePath" alt="@p.Name"
+                                     onerror="this.src='/img/no-photo.svg'"
+                                     onclick="openLightbox(0)"
+                                     style="cursor:zoom-in" />
+                            }
+                            else
+                            {
+                                <img class="dg-media" data-src="@dm.FilePath" alt="@p.Name"
+                                     loading="lazy"
+                                     onerror="this.src='/img/no-photo.svg'"
+                                     onclick="openLightbox(@i)"
+                                     style="cursor:zoom-in" />
+                            }
+                        </div>
+                    }
+                </div>
+                @if (mediaList.Count > 1)
+                {
+                    <button type="button" class="dg-arrow dg-prev" onclick="DetailsGallery.move(-1)" aria-label="Previous photo">‹</button>
+                    <button type="button" class="dg-arrow dg-next" onclick="DetailsGallery.move(1)" aria-label="Next photo">›</button>
+                    <span class="dg-counter" id="dgCounter">1 / @mediaList.Count</span>
+                }
+            </div>
+            @if (mediaList.Count > 1)
             {
-                <video class="details-main-img" src="@mediaList[0].FilePath"
-                       controls muted playsinline style="cursor:default;background:#000"></video>
-            }
-            else
-            {
-                <img class="details-main-img"
-                     src="@mediaList[0].FilePath"
-                     alt="@p.Name"
-                     onerror="this.src='/img/no-photo.svg'"
-                     onclick="openLightbox(0)"
-                     style="cursor:zoom-in" />
+                <div class="dg-thumbs" id="dgThumbs">
+                    @for (int i = 0; i < mediaList.Count; i++)
+                    {
+                        var tm = mediaList[i];
+                        if (tm.MediaType == "video")
+                        {
+                            <button type="button" class="dg-thumb @(i == 0 ? "dg-thumb-active" : "")"
+                                    onclick="DetailsGallery.go(@i)" aria-label="Photo @(i + 1)">
+                                <video src="@tm.FilePath" muted preload="metadata"></video>
+                                <span class="dg-thumb-play">▶</span>
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="dg-thumb @(i == 0 ? "dg-thumb-active" : "")"
+                                    onclick="DetailsGallery.go(@i)" aria-label="Photo @(i + 1)">
+                                <img src="@Linkora.Services.ProductThumbnails.Url(tm.FilePath)"
+                                     alt=""
+                                     onerror="this.src='/img/no-photo.svg'" />
+                            </button>
+                        }
+                    }
+                </div>
             }
             <div class="details-img-actions">
                 <button class="details-img-btn" onclick="shareProduct(event)" title="" data-i18n-title="share">

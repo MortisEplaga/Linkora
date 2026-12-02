@@ -1,4 +1,4 @@
-﻿using Linkora.Repositories;
+using Linkora.Repositories;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Linkora.Controllers
@@ -8,12 +8,14 @@ namespace Linkora.Controllers
         private readonly ISellerRepository _sellerRepository;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IPromotionRepository _promotionRepository;
+        private readonly IProductRepository _productRepository;
 
-        public SellerController(ISellerRepository sellerRepository, IHttpContextAccessor httpContextAccessor, IPromotionRepository promotionRepository)
+        public SellerController(ISellerRepository sellerRepository, IHttpContextAccessor httpContextAccessor, IPromotionRepository promotionRepository, IProductRepository productRepository)
         {
             _sellerRepository = sellerRepository;
             _httpContextAccessor = httpContextAccessor;
             _promotionRepository = promotionRepository;
+            _productRepository = productRepository;
         }
         public async Task<IActionResult> Index(int id, int? categoryId, string sort = "new", int page = 1)
         {
@@ -23,6 +25,7 @@ namespace Linkora.Controllers
             var (reviewCount, reviewAvg) = await _sellerRepository.GetRatingAsync(id);
             var categories = await _sellerRepository.GetCategoriesAsync(id, Request.GetLang());
             var pagedResult = await _sellerRepository.GetProductsPagedAsync(id, categoryId, sort, page);
+            await _productRepository.LoadMediaAsync(pagedResult.Items);
             var reviews = await _sellerRepository.GetReviewsAsync(id);
 
             ViewBag.Seller = seller;

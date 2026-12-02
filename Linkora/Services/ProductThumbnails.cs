@@ -1,3 +1,4 @@
+using Linkora.Models;
 using SkiaSharp;
 
 namespace Linkora.Services;
@@ -16,6 +17,22 @@ public static class ProductThumbnails
         if (!original.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) return original;
         var name = original[Prefix.Length..];
         return IsImageName(name) ? "/product-thumbnail/" + Uri.EscapeDataString(name) : original;
+    }
+
+    public static List<ProductMedia> CardMedia(Product? product, int max = 6)
+    {
+        if (product == null || max <= 0) return [];
+
+        var media = (product.Media ?? [])
+            .Where(m => !string.IsNullOrWhiteSpace(m.FilePath))
+            .OrderBy(m => m.SortOrder)
+            .Take(max)
+            .ToList();
+
+        if (media.Count == 0 && !string.IsNullOrWhiteSpace(product.AvatarUrl))
+            media.Add(new ProductMedia { FilePath = product.AvatarUrl, MediaType = "image" });
+
+        return media;
     }
 
     private static bool IsImageName(string name) =>

@@ -57,8 +57,14 @@
             {
                 <div class="myads-card">
                     <a asp-controller="Product" asp-action="Details" asp-route-id="@p.Id" class="myads-card-img">
-                        <img src="@Linkora.Services.ProductThumbnails.Url(p.AvatarUrl)"
-                             onerror="this.src='/img/no-photo.svg'" alt="@p.Name" />
+                        @await Html.PartialAsync("_CardMediaCarousel", new CardMediaCarouselModel
+                        {
+                            Media = Linkora.Services.ProductThumbnails.CardMedia(p),
+                            Alt = p.Name,
+                            Compact = true,
+                            ShowDots = true,
+                            ShowCounter = false
+                        })
                     </a>
                     <div class="myads-card-body">
                         <a class="myads-card-name" asp-controller="Product" asp-action="Details" asp-route-id="@p.Id">@p.Name</a>

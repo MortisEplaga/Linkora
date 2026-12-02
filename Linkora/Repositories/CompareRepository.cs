@@ -43,6 +43,26 @@ namespace Linkora.Repositories
             if (result.Products.Count == 0) return result;
 
             var productIds = result.Products.Select(p => p.Id).ToList();
+            var (mediaInClause, mediaParams) = BuildInClause(productIds, "@pm");
+            var mediaRows = await QueryAsync(
+                $@"SELECT ProductId, Id, FilePath, MediaType, SortOrder
+                   FROM ProductMedia
+                   WHERE ProductId IN ({mediaInClause})
+                   ORDER BY ProductId, SortOrder",
+                r => new ProductMedia
+                {
+                    ProductId = r.GetInt32(0),
+                    Id = r.GetInt32(1),
+                    FilePath = r.GetString(2),
+                    MediaType = r.GetString(3),
+                    SortOrder = r.GetInt32(4)
+                },
+                p => { foreach (var prm in mediaParams) p.Add(prm); });
+
+            var mediaByProduct = mediaRows.GroupBy(m => m.ProductId).ToDictionary(g => g.Key, g => g.ToList());
+            foreach (var compareProduct in result.Products)
+                compareProduct.Media = mediaByProduct.TryGetValue(compareProduct.Id, out var productMedia) ? productMedia : [];
+
             var (productInClause, productParams) = BuildInClause(productIds, "@p");
 
             var paramRows = await QueryAsync(

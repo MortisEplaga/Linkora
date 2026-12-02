@@ -1,4 +1,4 @@
-﻿@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 <!DOCTYPE html>
 
 <html lang="@(Context.GetLang())" data-authenticated="@(User.Identity!.IsAuthenticated ? "true" : "false")">
@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="~/css/myads.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/favourite.css" />
     <link rel="stylesheet" href="~/css/details.css" />
+    <link rel="stylesheet" href="~/css/media-carousel.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/Compare.css" />
     <link rel="stylesheet" href="~/css/admin.css" />
 

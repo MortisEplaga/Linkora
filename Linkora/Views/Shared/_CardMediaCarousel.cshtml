@@ -1,0 +1,61 @@
+@model CardMediaCarouselModel
+@{
+    var media = Model.Media ?? [];
+}
+@if (media.Count == 0)
+{
+    <img class="pc-empty" src="/img/no-photo.svg" alt="@Model.Alt" />
+}
+else
+{
+    <div class="pc-carousel @(Model.Compact ? "pc-compact" : "")" data-pc-carousel>
+        <div class="pc-track">
+            @for (int i = 0; i < media.Count; i++)
+            {
+                var m = media[i];
+                var mediaUrl = m.MediaType == "video" ? m.FilePath : Linkora.Services.ProductThumbnails.Url(m.FilePath);
+                <div class="pc-slide">
+                    @if (m.MediaType == "video" && i == 0)
+                    {
+                        <video src="@mediaUrl" muted playsinline preload="metadata"></video>
+                        <span class="pc-video-badge">▶</span>
+                    }
+                    else if (m.MediaType == "video")
+                    {
+                        <video data-src="@mediaUrl" muted playsinline preload="none"></video>
+                        <span class="pc-video-badge">▶</span>
+                    }
+                    else if (i == 0)
+                    {
+                        <img src="@mediaUrl" alt="@Model.Alt"
+                             onerror="this.src='/img/no-photo.svg'" />
+                    }
+                    else
+                    {
+                        <img data-src="@mediaUrl" alt="@Model.Alt"
+                             onerror="this.src='/img/no-photo.svg'" />
+                    }
+                </div>
+            }
+        </div>
+        @if (media.Count > 1)
+        {
+            <button type="button" class="pc-arrow pc-prev" tabindex="-1" aria-label="Previous photo">‹</button>
+            <button type="button" class="pc-arrow pc-next" tabindex="-1" aria-label="Next photo">›</button>
+            @if (Model.ShowCounter)
+            {
+                <span class="pc-counter">1 / @media.Count</span>
+            }
+            @if (Model.ShowDots)
+            {
+                <div class="pc-dots">
+                    @for (int i = 0; i < media.Count; i++)
+                    {
+                        <button type="button" class="pc-dot @(i == 0 ? "pc-dot-active" : "")"
+                                data-index="@i" tabindex="-1" aria-label="Photo @(i + 1)"></button>
+                    }
+                </div>
+            }
+        }
+    </div>
+}

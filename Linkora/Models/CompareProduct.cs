@@ -4,6 +4,7 @@
     {
         public string? Address { get; set; }
         public int MediaCount { get; set; }
+        public List<ProductMedia> Media { get; set; } = [];
         public string? CategoryName { get; set; }
         public string? SellerName { get; set; }
     }
