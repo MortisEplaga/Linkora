@@ -1300,7 +1300,36 @@ window.openPromoRulesModal = () => openSharedRulesModal('promo');
 window.closePromoRulesModal = () => closeSharedRulesModal('promo');
 
 window.isUserAuthenticated = document.documentElement.dataset.authenticated === 'true';
+
+const QUICK_REPLY_KEYS = ['quick_reply_1', 'quick_reply_2', 'quick_reply_3', 'quick_reply_4'];
+
+function renderQuickReplies(containerId, onPick) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    container.innerHTML = '';
+    QUICK_REPLY_KEYS.forEach(key => {
+        const text = typeof translate === 'function' ? translate(key) : key;
+        if (!text || text === key) return;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'msg-quick-reply';
+        btn.textContent = text;
+        btn.addEventListener('click', () => onPick(text));
+        container.appendChild(btn);
+    });
+}
+
+function fillMessageTextarea(text) {
+    const textarea = document.querySelector('.msg-modal-textarea');
+    if (!textarea) return;
+    textarea.value = text;
+    textarea.focus();
+}
+
 function openMessageModal() {
+    renderQuickReplies('msgQuickReplies', fillMessageTextarea);
     document.getElementById('msgOverlay')?.classList.add('open');
     document.getElementById('msgModal')?.classList.add('open');
 }
