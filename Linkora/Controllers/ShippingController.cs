@@ -241,8 +241,8 @@ namespace Linkora.Controllers
             var result = await omniva.GetLabelAsync(shipment.Barcode);
             if (!result.Success || result.Pdf == null)
             {
-                logger.LogWarning("Label for request {RequestId} (barcode {Barcode}) failed: {Code}", id, shipment.Barcode, result.ErrorCode);
-                return BadRequest(new { error = result.ErrorCode ?? "label_failed" });
+                logger.LogWarning("Label for request {RequestId} (barcode {Barcode}) failed: {Code}. Omniva response: {Detail}", id, shipment.Barcode, result.ErrorCode, result.ErrorMessage);
+                return BadRequest(new { error = result.ErrorCode ?? "label_failed", detail = result.ErrorMessage });
             }
 
             return File(result.Pdf, "application/pdf", $"omniva-label-{id}.pdf");

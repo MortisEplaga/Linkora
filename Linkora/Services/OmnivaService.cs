@@ -11,7 +11,7 @@ namespace Linkora.Services
     public record OmnivaShipmentRequest(string PartnerShipmentId, OmnivaParty Sender, OmnivaParty Receiver, string LockerCode,
                                         decimal? WeightKg = null, string? Comment = null, string? ParcelSize = null);
     public record OmnivaRegisterResult(bool Success, string? Barcode, string? ErrorCode, string? ErrorMessage);
-    public record OmnivaLabelResult(bool Success, byte[]? Pdf, string? ErrorCode);
+    public record OmnivaLabelResult(bool Success, byte[]? Pdf, string? ErrorCode, string? ErrorMessage = null);
     public record OmnivaEvent(long EventId, string Barcode, string Code, DateTime OccurredAtUtc, string? Location, string RawJson);
     public record OmnivaEventsPage(IReadOnlyList<OmnivaEvent> Events, long LastEventId, bool HasMore);
     public record OmnivaLocker(string Code, string Name, string Country, string? City, string? Address, decimal? Lat, decimal? Lng);
@@ -144,14 +144,14 @@ namespace Linkora.Services
             var payload = new
             {
                 customerCode = _customerCode,
-                barcodes = new[] { barcode },
+                barcodes = new[] { new { barcode } },
                 sendAddressCardTo = "RESPONSE"
             };
 
             int status;
             string body;
             try { (status, body) = await PostAsync($"{ShipmentsPath}/package-labels", payload, ct); }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return new(false, null, "NETWORK"); }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return new(false, null, "NETWORK", Truncate(ex.Message, 500)); }
 
             try
             {
@@ -167,11 +167,11 @@ namespace Linkora.Services
                 }
 
                 if (root.TryGetProperty("failedAddressCards", out var failed) && failed.ValueKind == JsonValueKind.Array && failed.GetArrayLength() > 0)
-                    return new(false, null, failed[0].ValueKind == JsonValueKind.Object ? Str(failed[0], "messageCode") : failed[0].ToString());
+                    return new(false, null, failed[0].ValueKind == JsonValueKind.Object ? Str(failed[0], "messageCode") : failed[0].ToString(), Truncate(body, 500));
             }
             catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException) { }
 
-            return new(false, null, $"HTTP_{status}");
+            return new(false, null, $"HTTP_{status}", Truncate(body, 500));
         }
         public async Task<OmnivaEventsPage> GetEventsAsync(long fromEventId, int size = 100, CancellationToken ct = default)
         {
