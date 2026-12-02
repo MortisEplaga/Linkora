@@ -1,4 +1,4 @@
-@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+﻿@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 <!DOCTYPE html>
 
 <html lang="@(Context.GetLang())" data-authenticated="@(User.Identity!.IsAuthenticated ? "true" : "false")">
@@ -28,6 +28,7 @@
     <script src="~/js/free-text-select.js"></script>
     <script src="~/js/modals.js"></script>
     <script src="~/js/listing-view.js"></script>
+    <script src="~/js/media-carousel.js" asp-append-version="true"></script>
 
     @if (User.Identity!.IsAuthenticated)
     {

@@ -1,4 +1,4 @@
-@model CardMediaCarouselModel
+﻿@model CardMediaCarouselModel
 @{
     var media = Model.Media ?? [];
 }
@@ -40,8 +40,10 @@ else
         </div>
         @if (media.Count > 1)
         {
-            <button type="button" class="pc-arrow pc-prev" tabindex="-1" aria-label="Previous photo">‹</button>
-            <button type="button" class="pc-arrow pc-next" tabindex="-1" aria-label="Next photo">›</button>
+            <button type="button" class="pc-arrow pc-prev" tabindex="-1" aria-label="Previous photo"
+                    onclick="event.preventDefault(); event.stopPropagation();">‹</button>
+            <button type="button" class="pc-arrow pc-next" tabindex="-1" aria-label="Next photo"
+                    onclick="event.preventDefault(); event.stopPropagation();">›</button>
             @if (Model.ShowCounter)
             {
                 <span class="pc-counter">1 / @media.Count</span>
@@ -52,7 +54,8 @@ else
                     @for (int i = 0; i < media.Count; i++)
                     {
                         <button type="button" class="pc-dot @(i == 0 ? "pc-dot-active" : "")"
-                                data-index="@i" tabindex="-1" aria-label="Photo @(i + 1)"></button>
+                                data-index="@i" tabindex="-1" aria-label="Photo @(i + 1)"
+                                onclick="event.preventDefault(); event.stopPropagation();"></button>
                     }
                 </div>
             }

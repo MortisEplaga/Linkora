@@ -54,8 +54,8 @@
                 </div>
                 @if (mediaList.Count > 1)
                 {
-                    <button type="button" class="dg-arrow dg-prev" onclick="DetailsGallery.move(-1)" aria-label="Previous photo">‹</button>
-                    <button type="button" class="dg-arrow dg-next" onclick="DetailsGallery.move(1)" aria-label="Next photo">›</button>
+                    <button type="button" class="dg-arrow dg-prev" onclick="event.preventDefault(); event.stopPropagation(); window.DetailsGallery && DetailsGallery.move(-1)" aria-label="Previous photo">‹</button>
+                    <button type="button" class="dg-arrow dg-next" onclick="event.preventDefault(); event.stopPropagation(); window.DetailsGallery && DetailsGallery.move(1)" aria-label="Next photo">›</button>
                     <span class="dg-counter" id="dgCounter">1 / @mediaList.Count</span>
                 }
             </div>
@@ -68,7 +68,7 @@
                         if (tm.MediaType == "video")
                         {
                             <button type="button" class="dg-thumb @(i == 0 ? "dg-thumb-active" : "")"
-                                    onclick="DetailsGallery.go(@i)" aria-label="Photo @(i + 1)">
+                                    onclick="window.DetailsGallery && DetailsGallery.go(@i)" aria-label="Photo @(i + 1)">
                                 <video src="@tm.FilePath" muted preload="metadata"></video>
                                 <span class="dg-thumb-play">▶</span>
                             </button>
@@ -76,7 +76,7 @@
                         else
                         {
                             <button type="button" class="dg-thumb @(i == 0 ? "dg-thumb-active" : "")"
-                                    onclick="DetailsGallery.go(@i)" aria-label="Photo @(i + 1)">
+                                    onclick="window.DetailsGallery && DetailsGallery.go(@i)" aria-label="Photo @(i + 1)">
                                 <img src="@Linkora.Services.ProductThumbnails.Url(tm.FilePath)"
                                      alt=""
                                      onerror="this.src='/img/no-photo.svg'" />
