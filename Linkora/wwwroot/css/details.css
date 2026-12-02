@@ -612,3 +612,77 @@
     border-top-color: var(--border, #383838);
 }
 
+
+.msg-quick-replies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 2px 0;
+}
+
+.msg-quick-reply {
+    flex: 0 1 auto;
+    max-width: 100%;
+    padding: 6px 12px;
+    border: 1px solid var(--accent, #00b0a3);
+    border-radius: 16px;
+    background: transparent;
+    color: var(--accent, #00b0a3);
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+    .msg-quick-reply:hover {
+        background: var(--accent, #00b0a3);
+        color: #fff;
+    }
+
+.dark-theme .msg-quick-reply {
+    border-color: #4db6ac;
+    color: #80cbc4;
+}
+
+    .dark-theme .msg-quick-reply:hover {
+        background: #00897b;
+        border-color: #00897b;
+        color: #fff;
+    }
+
+@media (max-width: 480px) {
+    .msg-quick-reply {
+        font-size: 12px;
+        padding: 6px 10px;
+    }
+}
+
+.msg-modal {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+@media (max-height: 560px) {
+    .msg-modal {
+        gap: 10px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+    }
+
+    .msg-modal-textarea {
+        height: 80px;
+        min-height: 60px;
+    }
+
+    .msg-quick-replies {
+        gap: 6px;
+    }
+
+    .msg-quick-reply {
+        padding: 4px 9px;
+        font-size: 12px;
+    }
+}

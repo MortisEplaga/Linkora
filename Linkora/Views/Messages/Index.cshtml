@@ -195,6 +195,10 @@
                 }
                 else
                 {
+                    @if (messages.Count == 0 && !activeConv.IsSupport)
+                    {
+                        <div class="msg-quick-replies msg-quick-replies-chat" id="msgQuickReplies"></div>
+                    }
                     <textarea class="msg-input" id="msgInput" placeholder="Write a message..."
                       onkeydown="msgKeyDown(event)" rows="1"
                       oninput="autoResize(this)" data-i18n-placeholder="write_message_ph"></textarea>
@@ -265,7 +269,33 @@
             }
         });
 
+        function renderChatQuickReplies() {
+            const container = document.getElementById('msgQuickReplies');
+            if (!container) return;
+
+            const keys = ['quick_reply_1', 'quick_reply_2', 'quick_reply_3', 'quick_reply_4'];
+            container.innerHTML = '';
+            keys.forEach(key => {
+                const text = typeof translate === 'function' ? translate(key) : key;
+                if (!text || text === key) return;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'msg-quick-reply';
+                btn.textContent = text;
+                btn.addEventListener('click', () => {
+                    const input = document.getElementById('msgInput');
+                    if (!input) return;
+                    input.value = text;
+                    autoResize(input);
+                    input.focus();
+                });
+                container.appendChild(btn);
+            });
+        }
+
         function appendMessage(msg) {
+            document.getElementById('msgQuickReplies')?.remove();
             const wrap = document.createElement('div');
 
             if (msg.isAdmin) {
@@ -348,6 +378,9 @@
             return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
         }
 
-        document.addEventListener('DOMContentLoaded', scrollBottom);
+        document.addEventListener('DOMContentLoaded', () => {
+            scrollBottom();
+            renderChatQuickReplies();
+        });
     </script>
 }
