@@ -155,6 +155,50 @@
     width: 100%;
 }
 
+/* Split scrolling (desktop): once the header scrolls away, the filters column and
+   the listings column scroll independently; at their edges the scroll chains back
+   to the page so the footer/header stay reachable. Enabled by category-scroll.js. */
+@media (min-width: 1025px) {
+    .category-body.split-scroll > .category-left,
+    .category-body.split-scroll > .category-content {
+        max-height: calc(100vh - 12px);
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior-y: auto;
+        padding-top: 2px;
+        padding-right: 6px;
+        padding-bottom: 12px;
+        scrollbar-width: thin;
+        scrollbar-color: #c9c9c9 transparent;
+    }
+
+    .category-body.split-scroll > .category-left::-webkit-scrollbar,
+    .category-body.split-scroll > .category-content::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    .category-body.split-scroll > .category-left::-webkit-scrollbar-thumb,
+    .category-body.split-scroll > .category-content::-webkit-scrollbar-thumb {
+        background: #c9c9c9;
+        border-radius: 4px;
+    }
+
+    .category-body.split-scroll > .category-left::-webkit-scrollbar-track,
+    .category-body.split-scroll > .category-content::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .dark-theme .category-body.split-scroll > .category-left,
+    .dark-theme .category-body.split-scroll > .category-content {
+        scrollbar-color: #555 transparent;
+    }
+
+    .dark-theme .category-body.split-scroll > .category-left::-webkit-scrollbar-thumb,
+    .dark-theme .category-body.split-scroll > .category-content::-webkit-scrollbar-thumb {
+        background: #555;
+    }
+}
+
 .sidebar-parent {
     display: block;
     color: #555;
