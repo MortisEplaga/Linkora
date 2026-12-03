@@ -433,6 +433,7 @@
 <script src="https://unpkg.com/@@googlemaps/markerclusterer/dist/index.min.js"></script>
 <script src="~/js/param-utils.js"></script>
 <script src="~/js/filters-panel.js"></script>
+<script src="~/js/category-scroll.js" asp-append-version="true"></script>
 <script>
     var mapProducts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
         products.Select(p => new {

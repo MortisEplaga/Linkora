@@ -395,6 +395,26 @@
         });
     }
 
+    function isArchivedRequest(r) {
+        return r.status === 'Declined' || r.status === 'Cancelled';
+    }
+
+    function buildRequestRow(r) {
+        const row = el('div', null, 'ship-my-request');
+        const statusText = tr('ship_status_' + r.status) || r.status;
+        row.appendChild(el('span', statusText, 'ship-badge ship-badge-' + r.status));
+        if (r.shipmentStatus) row.appendChild(el('span', tr('ship_state_' + r.shipmentStatus) || r.shipmentStatus, 'ship-my-state'));
+        row.appendChild(el('span', (r.lockerName || '') + (r.lockerCity ? ', ' + r.lockerCity : ''), 'ship-my-locker'));
+        if (r.barcode) row.appendChild(el('span', (tr('ship_barcode') || 'Barcode') + ': ' + r.barcode, 'ship-my-barcode'));
+        if (r.status === 'Requested' || r.status === 'Accepted') {
+            const cancel = el('button', tr('ship_cancel_request') || 'Cancel request', 'ship-btn');
+            cancel.type = 'button';
+            cancel.addEventListener('click', () => cancelShipmentRequest(r.id));
+            row.appendChild(cancel);
+        }
+        return row;
+    }
+
     async function loadMyRequests() {
         const res = await fetch(`/Shipping/Requests/Buyer?productId=${buyProductId}`, { headers: { 'Accept': 'application/json' } });
         if (needsLogin(res)) return 'unauthorized';
@@ -406,21 +426,21 @@
         const requests = await res.json();
         if (requests.length === 0) return 'ok';
 
+        const active = requests.filter(r => !isArchivedRequest(r));
+        const archived = requests.filter(isArchivedRequest);
+
         box.appendChild(el('h3', tr('ship_your_requests') || 'Your requests', 'ship-subtitle'));
-        for (const r of requests) {
-            const row = el('div', null, 'ship-my-request');
-            const statusText = tr('ship_status_' + r.status) || r.status;
-            row.appendChild(el('span', statusText, 'ship-badge ship-badge-' + r.status));
-            if (r.shipmentStatus) row.appendChild(el('span', tr('ship_state_' + r.shipmentStatus) || r.shipmentStatus, 'ship-my-state'));
-            row.appendChild(el('span', (r.lockerName || '') + (r.lockerCity ? ', ' + r.lockerCity : ''), 'ship-my-locker'));
-            if (r.barcode) row.appendChild(el('span', (tr('ship_barcode') || 'Barcode') + ': ' + r.barcode, 'ship-my-barcode'));
-            if (r.status === 'Requested' || r.status === 'Accepted') {
-                const cancel = el('button', tr('ship_cancel_request') || 'Cancel request', 'ship-btn');
-                cancel.type = 'button';
-                cancel.addEventListener('click', () => cancelShipmentRequest(r.id));
-                row.appendChild(cancel);
-            }
-            box.appendChild(row);
+        if (active.length === 0) box.appendChild(el('p', tr('ship_active_empty') || 'No active requests.', 'ship-empty'));
+        for (const r of active) box.appendChild(buildRequestRow(r));
+
+        if (archived.length > 0) {
+            const details = el('details', null, 'ship-archive ship-archive-compact');
+            const summary = el('summary', null, 'ship-archive-summary');
+            summary.appendChild(el('span', tr('ship_group_archive') || 'Archive'));
+            summary.appendChild(el('span', String(archived.length), 'ship-group-count'));
+            details.appendChild(summary);
+            for (const r of archived) details.appendChild(buildRequestRow(r));
+            box.appendChild(details);
         }
         return 'ok';
     }

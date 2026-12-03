@@ -8,6 +8,7 @@ namespace Linkora.Repositories
     public class ShipmentRepository(IConfiguration configuration) : SqlRepositoryBase(configuration), IShipmentRepository
     {
         private const string RequestColumns = "Id, ProductId, BuyerId, SellerId, LockerId, Status, ReceiverName, ReceiverPhone, ReceiverEmail, SenderName, SenderPhone, SenderEmail, SenderStreet, SenderCity, SenderPostcode, SenderCountry, Size, WeightKg, Price, PaymentId, CreatedAt, UpdatedAt";
+        private static readonly string RequestColumnsOfR = string.Join(", ", RequestColumns.Split(", ").Select(c => "r." + c));
         private const string ShipmentColumns = "Id, RequestId, Provider, PartnerShipmentId, Barcode, Status, LastEventCode, LastEventAt, Attempts, ErrorCode, ErrorMessage, HandoverDeadline, RegisteredAt, DeliveredAt, CreatedAt, UpdatedAt";
 
         private const int EventCodeMaxLength = 50;
@@ -229,6 +230,14 @@ namespace Linkora.Repositories
         public async Task<Shipment?> GetShipmentByRequestAsync(int requestId) => await QuerySingleAsync($"SELECT {ShipmentColumns} FROM Shipments WHERE RequestId = @R", MapShipment, p => p.AddWithValue("@R", requestId));
         public async Task<Shipment?> GetShipmentByBarcodeAsync(string barcode) => await QuerySingleAsync($"SELECT {ShipmentColumns} FROM Shipments WHERE Barcode = @B", MapShipment, p => p.AddWithValue("@B", barcode));
         public async Task<List<Shipment>> GetOpenShipmentsAsync() => await QueryAsync($"SELECT {ShipmentColumns} FROM Shipments WHERE Status IN ({OpenStatuses}) AND Barcode IS NOT NULL ORDER BY Id", MapShipment);
+        public async Task<List<ShipmentRequest>> GetDeliveredOpenDealRequestsAsync() => await QueryAsync(
+            $@"SELECT {RequestColumnsOfR}
+               FROM ShipmentRequests r
+               INNER JOIN Shipments s ON s.RequestId = r.Id
+               INNER JOIN Products p ON p.Id = r.ProductId
+               WHERE s.Status = 'Delivered' AND r.Status = 'Paid' AND p.Status IN ('Active', 'Archived')
+               ORDER BY r.Id",
+            MapRequest);
         public async Task<List<Shipment>> GetPendingShipmentsAsync(int olderThanMinutes) => await QueryAsync(
             $"SELECT {ShipmentColumns} FROM Shipments WHERE Status = 'Pending' AND Barcode IS NULL AND UpdatedAt <= DATEADD(MINUTE, -@Age, SYSUTCDATETIME()) ORDER BY Id",
             MapShipment,

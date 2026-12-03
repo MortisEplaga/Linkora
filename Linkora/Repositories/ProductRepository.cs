@@ -441,8 +441,11 @@ namespace Linkora.Repositories
         }
         public async Task<Dictionary<string, int>> GetCountsByStatusAsync(int userId) => (await QueryAsync("SELECT Status, COUNT(*) FROM Products WHERE UserId = @UserId GROUP BY Status", r => (Status: r.GetString(0), Count: r.GetInt32(1)), p => p.AddWithValue("@UserId", userId))).ToDictionary(x => x.Status, x => x.Count);
         public async Task<Dictionary<int, string>> GetParamValuesAsync(int productId) => (await QueryAsync("SELECT ParamId, Value FROM MapperProductParam WHERE ProductId = @ProductId", r => (ParamId: r.GetInt32(0), Value: r.GetStringOrDefault(1)), p => p.AddWithValue("@ProductId", productId))).ToDictionary(x => x.ParamId, x => x.Value); 
-        public async Task<bool> CompleteDealAsync(int productId, int sellerId, int buyerId)
+        public async Task<bool> CompleteDealAsync(int productId, int sellerId, int buyerId, bool includeArchived = false, bool? withDelivery = null)
         {
+            // A delivered parcel can outlive the listing's publication window, so the
+            // shipment flow is allowed to close deals on expired (Archived) listings too.
+            string completableStatuses = includeArchived ? "('Active', 'Archived')" : "('Active')";
             string imagePath = null;
             int qty = 0;
             decimal? price = 0;
@@ -451,11 +454,11 @@ namespace Linkora.Repositories
             await using var transaction = (SqlTransaction)await conn.BeginTransactionAsync();
             try
             {
-                await using (var selectCmd = new SqlCommand(@"
+                await using (var selectCmd = new SqlCommand($@"
                     SELECT p.AvatarUrl, p.Qty, p.Price,
                            (SELECT mpp.Value FROM MapperProductParam mpp INNER JOIN Parameters ps ON mpp.ParamId = ps.Id WHERE mpp.ProductId = p.Id AND ps.Name = 'With delivery') AS Delivery
                     FROM Products p
-                    WHERE p.Id = @ProductId AND p.UserId = @SellerId AND p.Status = 'Active'", conn, transaction))
+                    WHERE p.Id = @ProductId AND p.UserId = @SellerId AND p.Status IN {completableStatuses}", conn, transaction))
                 {
                     selectCmd.Parameters.AddWithValue("@ProductId", productId);
                     selectCmd.Parameters.AddWithValue("@SellerId", sellerId);
@@ -468,7 +471,7 @@ namespace Linkora.Repositories
                         delivery = reader.GetStringOrDefault(3);
                     }
                 }
-                await using (var updateCmd = new SqlCommand(@"UPDATE Products SET Status = 'Succeeded',AvatarUrl = NULL,ArchivedAt = GETDATE() WHERE Id = @ProductId AND UserId = @SellerId AND Status = 'Active'", conn, transaction))
+                await using (var updateCmd = new SqlCommand($"UPDATE Products SET Status = 'Succeeded',AvatarUrl = NULL,ArchivedAt = GETDATE() WHERE Id = @ProductId AND UserId = @SellerId AND Status IN {completableStatuses}", conn, transaction))
                 {
                     updateCmd.Parameters.AddWithValue("@ProductId", productId);
                     updateCmd.Parameters.AddWithValue("@SellerId", sellerId);
@@ -477,8 +480,12 @@ namespace Linkora.Repositories
                 }
                 await using (var insertCmd = new SqlCommand(@"INSERT INTO Orders (OrderStatus,CreatedAt,Delivery,Qty,Price,ProductId,UserId) VALUES (@OrderStatus,GETDATE(),@Delivery,@Qty,@Price,@ProductId,@BuyerId)", conn, transaction))
                 {
+                    // The legacy 'With delivery' parameter is a checkbox stored as "true" (absent when
+                    // unchecked); normalize it to a bit so the insert also works without the parameter.
+                    var deliveryFlag = withDelivery
+                        ?? (string.Equals(delivery?.Trim(), "true", StringComparison.OrdinalIgnoreCase) || delivery?.Trim() == "1");
                     insertCmd.Parameters.AddWithValue("@OrderStatus", 1);
-                    insertCmd.Parameters.AddWithValue("@Delivery", delivery);
+                    insertCmd.Parameters.AddWithValue("@Delivery", deliveryFlag);
                     insertCmd.Parameters.AddWithValue("@Qty", qty);
                     insertCmd.Parameters.AddWithValue("@Price", price.Value);
                     insertCmd.Parameters.AddWithValue("@ProductId", productId);

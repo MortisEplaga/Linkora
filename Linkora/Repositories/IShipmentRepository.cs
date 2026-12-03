@@ -22,6 +22,7 @@ namespace Linkora.Repositories
         Task<Shipment?> GetShipmentByRequestAsync(int requestId);
         Task<Shipment?> GetShipmentByBarcodeAsync(string barcode);
         Task<List<Shipment>> GetOpenShipmentsAsync();
+        Task<List<ShipmentRequest>> GetDeliveredOpenDealRequestsAsync();
         Task<List<Shipment>> GetPendingShipmentsAsync(int olderThanMinutes);
         Task<List<Shipment>> GetExpiredHandoverShipmentsAsync();
         Task<bool> MarkHandoverExpiredAsync(int shipmentId);

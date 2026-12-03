@@ -1,9 +1,9 @@
 @model Linkora.Models.SellerShipmentsViewModel
 @using Linkora.Models
-@using System.Globalization
 @{
     ViewData["Title"] = "Delivery requests";
-    var requests = Model.Requests;
+    var active = Model.Requests.Where(r => r.Status is not (ShipmentRequestStatus.Declined or ShipmentRequestStatus.Cancelled)).ToList();
+    var archived = Model.Requests.Where(r => r.Status is ShipmentRequestStatus.Declined or ShipmentRequestStatus.Cancelled).ToList();
 }
 
 @section Styles {
@@ -17,72 +17,47 @@
      data-home-address="@Model.HomeAddress">
     <h1 class="ship-title" data-i18n="ship_seller_title">Delivery requests</h1>
 
-    @if (requests.Count == 0)
+    @if (Model.Requests.Count == 0)
     {
         <p class="ship-empty" data-i18n="ship_seller_empty">No delivery requests yet.</p>
     }
     else
     {
-        <div class="ship-list">
-            @foreach (var r in requests)
+        <section class="ship-group">
+            <h2 class="ship-group-title">
+                <span data-i18n="ship_group_active">Active requests</span>
+                <span class="ship-group-count">@active.Count</span>
+            </h2>
+            @if (active.Count == 0)
             {
-                var parcelWeight = r.WeightKg ?? r.ProductWeightKg;
-                <article class="ship-card" data-request-id="@r.Id" data-status="@r.Status"
-                         data-product-size="@r.ProductSize"
-                         data-product-weight="@(r.ProductWeightKg?.ToString(CultureInfo.InvariantCulture))"
-                         data-product-address="@r.ProductAddress">
-                    <div class="ship-card-head">
-                        <a class="ship-product" href="/Product/Details/@r.ProductId">@r.ProductName</a>
-                        <span class="ship-badge ship-badge-@r.Status" data-i18n="ship_status_@r.Status">@r.Status</span>
-                    </div>
-
-                    <dl class="ship-meta">
-                        <dt data-i18n="ship_receiver">Receiver</dt>
-                        <dd>@r.ReceiverName</dd>
-
-                        <dt data-i18n="ship_locker">Parcel locker</dt>
-                        <dd>@r.LockerName@(string.IsNullOrEmpty(r.LockerCity) ? "" : ", " + r.LockerCity)</dd>
-
-                        <dt data-i18n="ship_parcel_size">Parcel size</dt>
-                        <dd>@(r.Size ?? r.ProductSize ?? "—")</dd>
-
-                        <dt data-i18n="ship_weight">Weight, kg</dt>
-                        <dd>@(parcelWeight.HasValue ? parcelWeight.Value.ToString("0.##", CultureInfo.InvariantCulture) : "—")</dd>
-
-                        <dt data-i18n="ship_price">Delivery price</dt>
-                        <dd>@(r.Price.HasValue ? r.Price.Value.ToString("0.00", CultureInfo.InvariantCulture) + " €" : "—")</dd>
-
-                        @if (r.ShipmentState.HasValue)
-                        {
-                            <dt data-i18n="ship_state_label">Shipment</dt>
-                            <dd data-i18n="ship_state_@r.ShipmentState">@r.ShipmentState</dd>
-                        }
-
-                        @if (!string.IsNullOrEmpty(r.Barcode))
-                        {
-                            <dt data-i18n="ship_barcode">Barcode</dt>
-                            <dd>@r.Barcode</dd>
-                        }
-                    </dl>
-
-                    <div class="ship-actions">
-                        @if (r.Status == ShipmentRequestStatus.Requested)
-                        {
-                            <button type="button" class="ship-btn ship-btn-primary" data-action="accept" data-id="@r.Id" data-i18n="ship_accept">Accept</button>
-                            <button type="button" class="ship-btn" data-action="decline" data-id="@r.Id" data-i18n="ship_decline">Decline</button>
-                        }
-                        @if (r.Status == ShipmentRequestStatus.Accepted)
-                        {
-                            <button type="button" class="ship-btn ship-btn-primary" data-action="pay" data-id="@r.Id" data-i18n="ship_pay">Pay delivery</button>
-                        }
-                        @if (!string.IsNullOrEmpty(r.Barcode) && r.ShipmentState != ShipmentStatus.Failed)
-                        {
-                            <a class="ship-btn" href="/Shipping/Request/@r.Id/Label" target="_blank" rel="noopener" data-i18n="ship_label">Download label</a>
-                        }
-                    </div>
-                </article>
+                <p class="ship-empty" data-i18n="ship_active_empty">No active requests.</p>
             }
-        </div>
+            else
+            {
+                <div class="ship-list">
+                    @foreach (var r in active)
+                    {
+                        @await Html.PartialAsync("_RequestCard", r)
+                    }
+                </div>
+            }
+        </section>
+
+        @if (archived.Count > 0)
+        {
+            <details class="ship-group ship-archive">
+                <summary class="ship-group-title">
+                    <span data-i18n="ship_group_archive">Archive</span>
+                    <span class="ship-group-count">@archived.Count</span>
+                </summary>
+                <div class="ship-list">
+                    @foreach (var r in archived)
+                    {
+                        @await Html.PartialAsync("_RequestCard", r)
+                    }
+                </div>
+            </details>
+        }
     }
 </div>
 

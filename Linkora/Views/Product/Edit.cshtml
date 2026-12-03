@@ -1,4 +1,5 @@
 ﻿@using Linkora.Models
+@using System.Globalization
 @{
     var p = (Product)ViewBag.Product;
     ViewData["Title"] = "Edit ad";
@@ -30,7 +31,8 @@
 
                 <div class="create-field" id="priceFieldWrap" style="display:none">
                     <label class="create-label" data-i18n="price_label">Price</label>
-                    <input type="number" class="create-input" id="adPrice" min="0" placeholder="0.00" />
+                    <input type="number" class="create-input" id="adPrice" min="0" step="0.01" placeholder="0.00"
+                           value="@(p.Price?.ToString("0.##", CultureInfo.InvariantCulture))" />
                 </div>
 
                 @await Html.PartialAsync("Partial/_DeliveryFields", new ProductDeliveryFormModel(p.ShippingEnabled, p.ParcelSize, p.WeightKg))
@@ -170,6 +172,7 @@
         setVal('adTitle', state.title);
         setVal('adDescription', state.description);
         setVal('adQty', state.qty || '1');
+        setVal('adPrice', state.price);
 
         setVal('adCity', state.city);
         setVal('adCityId', state.cityId);
@@ -190,7 +193,9 @@
                 document.getElementById('catSelectorText').textContent = state.categoryText || '';
             }
 
-            await loadParams(state.categoryId, state.params || {});
+            const params = state.params || {};
+            if (state.price && params.price == null) params.price = state.price;
+            await loadParams(state.categoryId, params);
         }
 
         if (state.publishDays) {
@@ -219,14 +224,58 @@
             document.getElementById('catSelectorText').textContent = catName;
         }
 
+        await restoreAddressFromProduct();
+
         if (catId) {
             const valRes = await fetch(`/Product/ParamRawValues?productId=${productId}`);
             const values = await valRes.json();
+            const priceValue = document.getElementById('adPrice').value;
+            if (priceValue) values.price = priceValue;
             await loadParams(catId, values);
         }
 
         await loadExistingMedia(productId);
     });
+
+    // The saved address is a single "City, Street, House" string; split it back into the
+    // three fields and resolve the city/street ids so the autocomplete keeps working.
+    async function restoreAddressFromProduct() {
+        const raw = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(p.Address ?? ""));
+        const parts = raw.split(',').map(s => s.trim()).filter(Boolean);
+        if (!parts.length) return;
+
+        const city = parts[0] || '';
+        const street = parts[1] || '';
+        const house = parts.slice(2).join(', ');
+
+        document.getElementById('adCity').value = city;
+        document.getElementById('adStreet').value = street;
+        document.getElementById('adHouse').value = house;
+        if (street || house) document.getElementById('streetField').style.display = 'block';
+        if (house) document.getElementById('houseField').style.display = 'block';
+
+        try {
+            if (!citiesCache) {
+                const res = await fetch('/Product/Cities');
+                citiesCache = await res.json();
+            }
+            const cityMatch = citiesCache.find(c => c.name.toLowerCase() === city.toLowerCase());
+            if (!cityMatch) return;
+            document.getElementById('adCityId').value = cityMatch.id;
+            document.getElementById('streetField').style.display = 'block';
+
+            if (!street) return;
+            const streetRes = await fetch(`/Product/Streets?cityId=${cityMatch.id}`);
+            const streets = await streetRes.json();
+            const streetMatch = streets.find(s => s.name.toLowerCase() === street.toLowerCase());
+            if (streetMatch) {
+                document.getElementById('adStreetId').value = streetMatch.id;
+                document.getElementById('houseField').style.display = 'block';
+            }
+        } catch (e) {
+            // Fields stay filled and editable even if the ids could not be resolved.
+        }
+    }
 
     window.beforeLangChange = async function () {
         const params = await collectParamValues();
@@ -234,6 +283,7 @@
             title: document.getElementById('adTitle')?.value,
             description: document.getElementById('adDescription')?.value,
             qty: document.getElementById('adQty')?.value,
+            price: document.getElementById('adPrice')?.value || '',
             city: document.getElementById('adCity')?.value,
             cityId: document.getElementById('adCityId')?.value,
             street: document.getElementById('adStreet')?.value,
