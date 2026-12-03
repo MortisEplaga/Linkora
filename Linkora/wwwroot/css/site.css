@@ -648,6 +648,13 @@ button.accept-policy {
     --input-border: #4a4a4a;
 }
 
+/* Bootstrap's default link hover (#0a58ca) reads as black on dark backgrounds.
+   Unstyled links turn the brand turquoise instead; more specific .dark-theme
+   component hover rules (footer, breadcrumbs, catmenu, logout, ...) still win. */
+.dark-theme a:hover {
+    color: var(--accent);
+}
+
     .dark-theme .catmenu-link {
         color: #e8e8e8 !important;
     }
@@ -1408,6 +1415,7 @@ button.accept-policy {
 
         .dark-theme .user-dropdown-item:hover {
             background: var(--bg-hover);
+            color: var(--accent);
         }
 
     .dark-theme .settings-section {
