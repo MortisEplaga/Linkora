@@ -340,6 +340,7 @@
 
     .dark-theme .ship-btn:hover {
         background: #333333;
+        color: #dddddd;
     }
 
 .dark-theme .ship-btn-primary {

@@ -2051,6 +2051,12 @@ body {
         opacity: 0.85;
     }
 
+/* Keep white text on the turquoise button: the generic .dark-theme a:hover
+   rule is more specific than .header-post-btn:hover alone. */
+.dark-theme .header-post-btn:hover {
+    color: #fff;
+}
+
 .user-menu-wrap {
     position: relative;
 }
@@ -2673,6 +2679,11 @@ body {
     .search-chip-remove:hover {
         color: #fff;
     }
+
+/* White "×" on the dark chip, not the generic dark-theme link turquoise. */
+.dark-theme .search-chip-remove:hover {
+    color: #fff;
+}
 
 .region-search-wrap {
     display: flex;

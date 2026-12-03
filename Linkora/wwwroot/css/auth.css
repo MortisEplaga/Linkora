@@ -633,6 +633,7 @@
 
     .dark-theme .auth-submit:hover:not(:disabled) {
         background: #009688;
+        color: #ffffff;
     }
 
     .dark-theme .auth-submit:disabled {

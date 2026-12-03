@@ -54,6 +54,11 @@
         background: rgba(255,255,255,0.04);
     }
 
+/* Sidebar hover stays light gray, not the generic dark-theme link turquoise. */
+.dark-theme .admin-nav-link:hover {
+    color: #e0e0e0;
+}
+
     .admin-nav-link.active {
         color: var(--admin-primary);
         border-left-color: var(--admin-primary);
