@@ -1,0 +1,61 @@
+@model Linkora.Models.ShipmentRequestView
+@using Linkora.Models
+@using System.Globalization
+@{
+    var r = Model;
+    var parcelWeight = r.WeightKg ?? r.ProductWeightKg;
+}
+<article class="ship-card" data-request-id="@r.Id" data-status="@r.Status"
+         data-product-size="@r.ProductSize"
+         data-product-weight="@(r.ProductWeightKg?.ToString(CultureInfo.InvariantCulture))"
+         data-product-address="@r.ProductAddress">
+    <div class="ship-card-head">
+        <a class="ship-product" href="/Product/Details/@r.ProductId">@r.ProductName</a>
+        <span class="ship-badge ship-badge-@r.Status" data-i18n="ship_status_@r.Status">@r.Status</span>
+    </div>
+
+    <dl class="ship-meta">
+        <dt data-i18n="ship_receiver">Receiver</dt>
+        <dd>@r.ReceiverName</dd>
+
+        <dt data-i18n="ship_locker">Parcel locker</dt>
+        <dd>@r.LockerName@(string.IsNullOrEmpty(r.LockerCity) ? "" : ", " + r.LockerCity)</dd>
+
+        <dt data-i18n="ship_parcel_size">Parcel size</dt>
+        <dd>@(r.Size ?? r.ProductSize ?? "—")</dd>
+
+        <dt data-i18n="ship_weight">Weight, kg</dt>
+        <dd>@(parcelWeight.HasValue ? parcelWeight.Value.ToString("0.##", CultureInfo.InvariantCulture) : "—")</dd>
+
+        <dt data-i18n="ship_price">Delivery price</dt>
+        <dd>@(r.Price.HasValue ? r.Price.Value.ToString("0.00", CultureInfo.InvariantCulture) + " €" : "—")</dd>
+
+        @if (r.ShipmentState.HasValue)
+        {
+            <dt data-i18n="ship_state_label">Shipment</dt>
+            <dd data-i18n="ship_state_@r.ShipmentState">@r.ShipmentState</dd>
+        }
+
+        @if (!string.IsNullOrEmpty(r.Barcode))
+        {
+            <dt data-i18n="ship_barcode">Barcode</dt>
+            <dd>@r.Barcode</dd>
+        }
+    </dl>
+
+    <div class="ship-actions">
+        @if (r.Status == ShipmentRequestStatus.Requested)
+        {
+            <button type="button" class="ship-btn ship-btn-primary" data-action="accept" data-id="@r.Id" data-i18n="ship_accept">Accept</button>
+            <button type="button" class="ship-btn" data-action="decline" data-id="@r.Id" data-i18n="ship_decline">Decline</button>
+        }
+        @if (r.Status == ShipmentRequestStatus.Accepted)
+        {
+            <button type="button" class="ship-btn ship-btn-primary" data-action="pay" data-id="@r.Id" data-i18n="ship_pay">Pay delivery</button>
+        }
+        @if (!string.IsNullOrEmpty(r.Barcode) && r.ShipmentState != ShipmentStatus.Failed)
+        {
+            <a class="ship-btn" href="/Shipping/Request/@r.Id/Label" target="_blank" rel="noopener" data-i18n="ship_label">Download label</a>
+        }
+    </div>
+</article>

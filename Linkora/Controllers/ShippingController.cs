@@ -226,7 +226,10 @@ namespace Linkora.Controllers
             var cancelled = await shipments.TransitionRequestAsync(id, ShipmentRequestStatus.Requested, ShipmentRequestStatus.Cancelled)
                          || await shipments.TransitionRequestAsync(id, ShipmentRequestStatus.Accepted, ShipmentRequestStatus.Cancelled);
 
-            return cancelled ? Ok() : Conflict(new { error = "status_changed" });
+            if (!cancelled) return Conflict(new { error = "status_changed" });
+
+            await NotifyAsync(request.SellerId, request.BuyerId, request.ProductId, "shipment_request_cancelled", id);
+            return Ok();
         }
 
         [HttpGet("Request/{id:int}/Label")] public async Task<IActionResult> Label(int id)

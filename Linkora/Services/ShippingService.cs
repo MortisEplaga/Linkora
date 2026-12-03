@@ -1,6 +1,7 @@
 using Linkora.Models;
 using Linkora.Repositories;
 using Microsoft.Data.SqlClient;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Linkora.Services
@@ -11,7 +12,7 @@ namespace Linkora.Services
         Task<bool> TryRegisterAsync(int shipmentId, CancellationToken ct = default);
     }
 
-    public partial class ShippingService(IShipmentRepository shipments, IParcelLockerRepository lockers, IOmnivaService omniva, IConfiguration configuration, ILogger<ShippingService> logger) : IShippingService
+    public partial class ShippingService(IShipmentRepository shipments, IParcelLockerRepository lockers, IOmnivaService omniva, INotificationService notifications, IConfiguration configuration, ILogger<ShippingService> logger) : IShippingService
     {
         private readonly int _handoverDays = configuration.GetValue("Shipping:HandoverDays", 3);
         private readonly int _maxRegistrationAttempts = configuration.GetValue("Shipping:MaxRegistrationAttempts", 10);
@@ -46,7 +47,8 @@ namespace Linkora.Services
             {
                 try
                 {
-                    await shipments.TransitionRequestAsync(request.Id, ShipmentRequestStatus.Accepted, ShipmentRequestStatus.Paid);
+                    if (await shipments.TransitionRequestAsync(request.Id, ShipmentRequestStatus.Accepted, ShipmentRequestStatus.Paid))
+                        await NotifyAsync(request.BuyerId, request.SellerId, request.ProductId, "shipment_paid", request.Id);
                 }
                 catch (SqlException ex) when (ex.Number is 2601 or 2627)
                 {
@@ -78,6 +80,7 @@ namespace Linkora.Services
             {
                 await shipments.MarkRegistrationFailedAsync(shipment.Id, "RETRY_EXHAUSTED", $"Registration failed {shipment.Attempts} times");
                 logger.LogWarning("Shipment {ShipmentId} gave up after {Attempts} registration attempts", shipment.Id, shipment.Attempts);
+                await NotifyRegistrationFailedAsync(shipment.RequestId);
                 return false;
             }
 
@@ -88,6 +91,7 @@ namespace Linkora.Services
             if (request == null || locker == null)
             {
                 await shipments.MarkRegistrationFailedAsync(shipment.Id, "DATA_MISSING", "Shipment request or parcel locker not found");
+                if (request != null) await NotifyAsync(request.SellerId, request.BuyerId, request.ProductId, "shipment_registration_failed", request.Id);
                 return false;
             }
 
@@ -100,14 +104,33 @@ namespace Linkora.Services
             if (result.Success && !string.IsNullOrEmpty(result.Barcode))
             {
                 await shipments.MarkRegisteredAsync(shipment.Id, result.Barcode, shipment.CreatedAt.AddDays(_handoverDays));
+                await NotifyAsync(request.SellerId, request.BuyerId, request.ProductId, "shipment_registered", request.Id);
                 return true;
             }
 
             logger.LogWarning("Shipment {ShipmentId} registration error {Code}: {Message}", shipment.Id, result.ErrorCode, result.ErrorMessage);
 
             if (!IsTransientRegistrationError(result.ErrorCode))
+            {
                 await shipments.MarkRegistrationFailedAsync(shipment.Id, result.ErrorCode, result.ErrorMessage);
+                await NotifyAsync(request.SellerId, request.BuyerId, request.ProductId, "shipment_registration_failed", request.Id);
+            }
             return false;
+        }
+
+        private async Task NotifyRegistrationFailedAsync(int requestId)
+        {
+            var request = await shipments.GetRequestAsync(requestId);
+            if (request != null) await NotifyAsync(request.SellerId, request.BuyerId, request.ProductId, "shipment_registration_failed", request.Id);
+        }
+
+        private async Task NotifyAsync(int userId, int fromUserId, int productId, string type, int requestId)
+        {
+            try
+            {
+                await notifications.CreateAsync(userId, fromUserId, productId, JsonSerializer.Serialize(new { type, requestId }));
+            }
+            catch (Exception ex) { logger.LogError(ex, "Could not notify user {UserId} about {Type} for request {RequestId}", userId, type, requestId); }
         }
     }
 }

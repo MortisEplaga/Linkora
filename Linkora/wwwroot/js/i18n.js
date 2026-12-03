@@ -603,9 +603,17 @@ const TRANSLATIONS = {
         'notif_shipment_expired': 'The parcel was not handed over in time. The shipment was cancelled.',
         'notif_shipment_accept_expired': 'The delivery was not paid in time. The request was reopened.',
         'notif_shipment_cancelled': 'The carrier cancelled the shipment.',
+        'notif_shipment_paid': 'The seller paid for delivery. The shipment is being registered with the carrier.',
+        'notif_shipment_registered': 'The shipment is registered. Download the label and hand the parcel over before the deadline.',
+        'notif_shipment_registration_failed': 'The shipment could not be registered with the carrier. Please check the delivery request.',
+        'notif_shipment_in_transit': 'The parcel is on its way.',
+        'notif_shipment_request_cancelled': '{0} cancelled the delivery request',
         'ship_nav_seller': 'Delivery requests',
         'ship_seller_title': 'Delivery requests',
         'ship_seller_empty': 'No delivery requests yet.',
+        'ship_group_active': 'Active requests',
+        'ship_group_archive': 'Archive',
+        'ship_active_empty': 'No active requests.',
         'ship_status_Requested': 'Waiting for your answer',
         'ship_status_Accepted': 'Accepted, waiting for payment',
         'ship_status_Paid': 'Paid',
@@ -1296,9 +1304,17 @@ const TRANSLATIONS = {
         'notif_shipment_expired': 'Sūtījums netika nodots laikā. Piegāde atcelta.',
         'notif_shipment_accept_expired': 'Piegādes apmaksa netika veikta laikā. Pieprasījums atkal ir atvērts.',
         'notif_shipment_cancelled': 'Pārvadātājs atcēla sūtījumu.',
+        'notif_shipment_paid': 'Pārdevējs apmaksāja piegādi. Sūtījums tiek reģistrēts pie pārvadātāja.',
+        'notif_shipment_registered': 'Sūtījums ir reģistrēts. Lejupielādējiet etiķeti un nododiet sūtījumu līdz noteiktajam termiņam.',
+        'notif_shipment_registration_failed': 'Sūtījumu neizdevās reģistrēt pie pārvadātāja. Lūdzu, pārbaudiet piegādes pieprasījumu.',
+        'notif_shipment_in_transit': 'Sūtījums ir ceļā.',
+        'notif_shipment_request_cancelled': '{0} atcēla piegādes pieprasījumu',
         'ship_nav_seller': 'Piegādes pieprasījumi',
         'ship_seller_title': 'Piegādes pieprasījumi',
         'ship_seller_empty': 'Piegādes pieprasījumu vēl nav.',
+        'ship_group_active': 'Aktīvie pieprasījumi',
+        'ship_group_archive': 'Arhīvs',
+        'ship_active_empty': 'Aktīvu pieprasījumu nav.',
         'ship_status_Requested': 'Gaida jūsu atbildi',
         'ship_status_Accepted': 'Apstiprināts, gaida apmaksu',
         'ship_status_Paid': 'Apmaksāts',
@@ -1990,9 +2006,17 @@ const TRANSLATIONS = {
         'notif_shipment_expired': 'Посылку не сдали в срок. Отправление отменено.',
         'notif_shipment_accept_expired': 'Оплата доставки не поступила в срок. Запрос снова открыт.',
         'notif_shipment_cancelled': 'Перевозчик отменил отправление.',
+        'notif_shipment_paid': 'Продавец оплатил доставку. Отправление регистрируется у перевозчика.',
+        'notif_shipment_registered': 'Отправление зарегистрировано. Скачайте этикетку и сдайте посылку в пакомат до истечения срока.',
+        'notif_shipment_registration_failed': 'Не удалось зарегистрировать отправление у перевозчика. Проверьте запрос на доставку.',
+        'notif_shipment_in_transit': 'Посылка в пути.',
+        'notif_shipment_request_cancelled': '{0} отменил запрос на доставку',
         'ship_nav_seller': 'Заявки на доставку',
         'ship_seller_title': 'Заявки на доставку',
         'ship_seller_empty': 'Заявок на доставку пока нет.',
+        'ship_group_active': 'Активные заявки',
+        'ship_group_archive': 'Архив',
+        'ship_active_empty': 'Активных заявок нет.',
         'ship_status_Requested': 'Ждёт вашего ответа',
         'ship_status_Accepted': 'Принято, ждёт оплаты',
         'ship_status_Paid': 'Оплачено',
@@ -2176,6 +2200,11 @@ function translateNotificationMessage(message, notif) {
                 case 'shipment_requested': return fmt(tl('notif_shipment_requested'), from);
                 case 'shipment_accepted': return fmt(tl('notif_shipment_accepted'), from);
                 case 'shipment_declined': return fmt(tl('notif_shipment_declined'), from);
+                case 'shipment_request_cancelled': return fmt(tl('notif_shipment_request_cancelled'), from);
+                case 'shipment_paid': return tl('notif_shipment_paid');
+                case 'shipment_registered': return tl('notif_shipment_registered');
+                case 'shipment_registration_failed': return tl('notif_shipment_registration_failed');
+                case 'shipment_in_transit': return tl('notif_shipment_in_transit');
                 case 'shipment_arrived': return tl('notif_shipment_arrived');
                 case 'shipment_delivered': return tl('notif_shipment_delivered');
                 case 'shipment_returned': return tl('notif_shipment_returned');

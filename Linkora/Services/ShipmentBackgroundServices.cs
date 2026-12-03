@@ -92,6 +92,16 @@ namespace Linkora.Services
             var repo = services.GetRequiredService<IShipmentRepository>();
             var omniva = services.GetRequiredService<IOmnivaService>();
             var notifications = services.GetRequiredService<INotificationService>();
+            var products = services.GetRequiredService<IProductRepository>();
+
+            // Self-healing pass: close deals for delivered shipments even if the event-time
+            // completion failed earlier (e.g. a transient database error). Idempotent: once
+            // the listing becomes Succeeded it no longer matches the query.
+            foreach (var delivered in await repo.GetDeliveredOpenDealRequestsAsync())
+            {
+                ct.ThrowIfCancellationRequested();
+                await TryCompleteDealAsync(products, notifications, delivered);
+            }
 
             var cursor = await repo.GetLastEventIdAsync(Provider);
             for (var page = 0; page < MaxPagesPerRun; page++)
@@ -107,7 +117,7 @@ namespace Linkora.Services
                 }
 
                 if (result.Events.Count > 0)
-                    await ProcessPageAsync(repo, notifications, result.Events);
+                    await ProcessPageAsync(repo, products, notifications, result.Events);
 
                 if (result.LastEventId > cursor)
                 {
@@ -125,7 +135,7 @@ namespace Linkora.Services
             }
         }
 
-        private async Task ProcessPageAsync(IShipmentRepository repo, INotificationService notifications, IReadOnlyList<OmnivaEvent> events)
+        private async Task ProcessPageAsync(IShipmentRepository repo, IProductRepository products, INotificationService notifications, IReadOnlyList<OmnivaEvent> events)
         {
             var shipmentsByBarcode = new Dictionary<string, Shipment?>(StringComparer.OrdinalIgnoreCase);
             var matched = new List<(Shipment Shipment, OmnivaEvent Source)>();
@@ -154,20 +164,36 @@ namespace Linkora.Services
             foreach (var (shipment, source) in matched.OrderBy(m => m.Source.OccurredAtUtc).ThenBy(m => m.Source.EventId))
             {
                 var status = _statusMap.TryGetValue(source.Code, out var mapped) ? (ShipmentStatus?)mapped : null;
+                var previousStatus = shipment.Status;
                 var applied = await repo.ApplyEventAsync(shipment.Id, status, source.Code, source.OccurredAtUtc);
-                if (!applied || status is not (ShipmentStatus.ArrivedAtLocker or ShipmentStatus.Delivered or ShipmentStatus.Returned or ShipmentStatus.Failed)) continue;
+                if (!applied) continue;
+
+                // Events are applied in chronological order, so the cached instance tracks the
+                // current status; notify only on real transitions, not on every repeat scan
+                // (many carrier codes map to the same status, e.g. InTransit).
+                if (status.HasValue) shipment.Status = status.Value;
+                if (status is not (ShipmentStatus.Registered or ShipmentStatus.InTransit or ShipmentStatus.ArrivedAtLocker or ShipmentStatus.Delivered or ShipmentStatus.Returned or ShipmentStatus.Failed)) continue;
+                if (status.Value == previousStatus) continue;
 
                 var request = await repo.GetRequestAsync(shipment.RequestId);
                 if (request == null) continue;
 
                 switch (status)
                 {
+                    case ShipmentStatus.Registered:
+                        await NotifyAsync(notifications, Logger, request.SellerId, request.BuyerId, request.ProductId, "shipment_registered", request.Id);
+                        break;
+                    case ShipmentStatus.InTransit:
+                        await NotifyAsync(notifications, Logger, request.BuyerId, request.SellerId, request.ProductId, "shipment_in_transit", request.Id);
+                        await NotifyAsync(notifications, Logger, request.SellerId, request.BuyerId, request.ProductId, "shipment_in_transit", request.Id);
+                        break;
                     case ShipmentStatus.ArrivedAtLocker:
                         await NotifyAsync(notifications, Logger, request.BuyerId, request.SellerId, request.ProductId, "shipment_arrived", request.Id);
                         break;
                     case ShipmentStatus.Delivered:
                         await NotifyAsync(notifications, Logger, request.BuyerId, request.SellerId, request.ProductId, "shipment_delivered", request.Id);
                         await NotifyAsync(notifications, Logger, request.SellerId, request.BuyerId, request.ProductId, "shipment_delivered", request.Id);
+                        await TryCompleteDealAsync(products, notifications, request);
                         break;
                     case ShipmentStatus.Returned:
                         await NotifyAsync(notifications, Logger, request.SellerId, request.BuyerId, request.ProductId, "shipment_returned", request.Id);
@@ -179,6 +205,29 @@ namespace Linkora.Services
                         await NotifyAsync(notifications, Logger, request.SellerId, request.BuyerId, request.ProductId, "shipment_cancelled", request.Id);
                         break;
                 }
+            }
+        }
+
+        private async Task TryCompleteDealAsync(IProductRepository products, INotificationService notifications, ShipmentRequest request)
+        {
+            try
+            {
+                if (!await products.CompleteDealAsync(request.ProductId, request.SellerId, request.BuyerId, includeArchived: true, withDelivery: true))
+                {
+                    Logger.LogWarning("Delivered request {RequestId} did not close the deal: listing {ProductId} is already completed or no longer completable", request.Id, request.ProductId);
+                    return;
+                }
+
+                Logger.LogInformation("Delivered request {RequestId} completed the deal for listing {ProductId}", request.Id, request.ProductId);
+                await NotifyAsync(notifications, Logger, request.SellerId, request.BuyerId, request.ProductId, "deal_sold", request.Id);
+                await NotifyAsync(notifications, Logger, request.BuyerId, request.SellerId, request.ProductId, "deal_bought", request.Id);
+
+                foreach (var subscriberId in await products.GetSubscriberIdsExcludingAsync(request.SellerId, request.BuyerId))
+                    await NotifyAsync(notifications, Logger, subscriberId, request.SellerId, request.ProductId, "subscription_sold", request.Id);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Failed to complete the deal for delivered request {RequestId} (listing {ProductId})", request.Id, request.ProductId);
             }
         }
     }
