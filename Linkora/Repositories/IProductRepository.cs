@@ -21,6 +21,7 @@ namespace Linkora.Repositories
         Task<List<int>> CreateImportedListingsAsync(int userId, List<ImportListing> listings, string lang = "lv");
         Task<List<ExportListing>> GetListingsForExportAsync(int userId, int categoryId, string lang);
         Task<List<ProductMedia>> GetMediaAsync(int productId);
+        Task LoadMediaAsync(IEnumerable<Product> products);
         Task SaveMediaAsync(int productId, List<ProductMedia> media);
         Task DeleteMediaAsync(int productId);
         Task IncrementViewCountAsync(int productId);

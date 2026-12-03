@@ -1,0 +1,460 @@
+/* Product card mini-carousel */
+.pc-carousel {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: #f5f5f5;
+}
+
+.pc-empty {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.pc-track {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    transition: transform 0.28s ease;
+    will-change: transform;
+}
+
+.pc-slide {
+    position: relative;
+    flex: 0 0 100%;
+    min-width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f5f5f5;
+    overflow: hidden;
+}
+
+    .pc-slide img,
+    .pc-slide video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+    }
+
+    .pc-slide video {
+        background: #000;
+        pointer-events: none;
+    }
+
+.pc-video-badge {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 30px;
+    pointer-events: none;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.65);
+}
+
+.pc-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 3;
+    width: 26px;
+    height: 26px;
+    padding: 0 0 2px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.88);
+    color: #333;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.15s, background 0.15s, color 0.15s;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.14);
+}
+
+    .pc-arrow:hover {
+        background: #fff;
+        color: #00b0a3;
+    }
+
+.product-card-img:hover .pc-arrow,
+.pc-carousel:hover .pc-arrow,
+.pc-arrow:focus-visible {
+    opacity: 1;
+}
+
+.pc-prev {
+    left: 7px;
+}
+
+.pc-next {
+    right: 7px;
+}
+
+.pc-counter {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 2;
+    padding: 4px 8px;
+    border-radius: 11px;
+    background: rgba(0, 0, 0, 0.66);
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.2;
+    pointer-events: none;
+    user-select: none;
+}
+
+.pc-dots {
+    position: absolute;
+    left: 50%;
+    bottom: 9px;
+    transform: translateX(-50%);
+    z-index: 2;
+    display: flex;
+    gap: 5px;
+    pointer-events: none;
+}
+
+.pc-dot {
+    width: 6px;
+    height: 6px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.7);
+    box-shadow: 0 0 1px rgba(0, 0, 0, 0.7);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background 0.15s, transform 0.15s;
+}
+
+    .pc-dot:hover {
+        background: #fff;
+    }
+
+.pc-dot-active {
+    background: #fff;
+    transform: scale(1.3);
+}
+
+.pc-compact .pc-dots {
+    bottom: 5px;
+    gap: 3px;
+}
+
+.pc-compact .pc-dot {
+    width: 5px;
+    height: 5px;
+}
+
+.pc-compact .pc-arrow {
+    width: 20px;
+    height: 20px;
+    padding: 0 0 1px;
+    font-size: 14px;
+    border-radius: 50%;
+}
+
+.pc-compact .pc-prev {
+    left: 4px;
+}
+
+.pc-compact .pc-next {
+    right: 4px;
+}
+
+.pc-compact .pc-counter {
+    font-size: 9px;
+    padding: 2px 5px;
+    right: 4px;
+    bottom: 4px;
+}
+
+.pc-compact .pc-video-badge {
+    font-size: 20px;
+}
+
+.product-card-actions {
+    z-index: 4;
+}
+
+.dark-theme .pc-carousel,
+.dark-theme .pc-slide {
+    background: #1c1c1c;
+}
+
+.dark-theme .pc-arrow {
+    background: rgba(35, 35, 35, 0.9);
+    color: #eee;
+}
+
+    .dark-theme .pc-arrow:hover {
+        background: #444;
+        color: #26d9cb;
+    }
+
+@media (hover: none), (max-width: 768px) {
+    .pc-arrow {
+        opacity: 1;
+        width: 24px;
+        height: 24px;
+        padding: 0 0 1px;
+        font-size: 16px;
+        border-radius: 50%;
+    }
+
+    .pc-counter {
+        font-size: 10px;
+        padding: 3px 6px;
+        right: 6px;
+        bottom: 6px;
+    }
+}
+
+/* Details page gallery */
+.details-gallery {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: transparent;
+    overflow: visible;
+}
+
+.dg-viewport {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #f5f5f5;
+}
+
+.dg-track {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    transition: transform 0.3s ease;
+    will-change: transform;
+}
+
+.dg-slide {
+    flex: 0 0 100%;
+    min-width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.dg-media {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+video.dg-media {
+    background: #000;
+}
+
+.dg-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 3;
+    width: 34px;
+    height: 34px;
+    padding: 0 0 2px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+    color: #333;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.85;
+    transition: opacity 0.15s, background 0.15s, color 0.15s;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.16);
+}
+
+    .dg-arrow:hover {
+        opacity: 1;
+        background: #fff;
+        color: #00b0a3;
+    }
+
+.dg-prev {
+    left: 12px;
+}
+
+.dg-next {
+    right: 12px;
+}
+
+.dg-counter {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    z-index: 3;
+    padding: 5px 10px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.66);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.2;
+    pointer-events: none;
+    user-select: none;
+}
+
+.dg-thumbs {
+    display: flex;
+    gap: 8px;
+    padding: 2px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.dg-thumb {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    flex-shrink: 0;
+    padding: 0;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background: #f5f5f5;
+    overflow: hidden;
+    cursor: pointer;
+    opacity: 0.55;
+    transition: opacity 0.15s, border-color 0.15s;
+}
+
+    .dg-thumb:hover {
+        opacity: 0.85;
+    }
+
+    .dg-thumb img,
+    .dg-thumb video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+        pointer-events: none;
+    }
+
+    .dg-thumb video {
+        background: #000;
+    }
+
+.dg-thumb-active {
+    opacity: 1;
+    border-color: #00b0a3;
+}
+
+.dg-thumb-play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 16px;
+    pointer-events: none;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.dark-theme .dg-viewport {
+    background: #1c1c1c;
+}
+
+.dark-theme .dg-thumb {
+    background: #1c1c1c;
+}
+
+.dark-theme .dg-arrow {
+    background: rgba(35, 35, 35, 0.9);
+    color: #eee;
+}
+
+    .dark-theme .dg-arrow:hover {
+        background: #444;
+        color: #26d9cb;
+    }
+
+@media (max-width: 900px) {
+    .details-gallery {
+        width: 100%;
+    }
+}
+
+@media (max-width: 600px) {
+    .dg-arrow {
+        width: 30px;
+        height: 30px;
+        padding: 0 0 1px;
+        font-size: 19px;
+        border-radius: 50%;
+        opacity: 0.8;
+    }
+
+    .dg-prev {
+        left: 8px;
+    }
+
+    .dg-next {
+        right: 8px;
+    }
+
+    .dg-thumb {
+        width: 52px;
+        height: 52px;
+    }
+
+    .dg-counter {
+        left: 8px;
+        top: 8px;
+        font-size: 11px;
+        padding: 4px 8px;
+    }
+}
+/* Carousel embedded in other containers (my ads, compare) */
+.myads-card-img {
+    position: relative;
+}
+
+.compare-product-img-wrap {
+    position: relative;
+}
+
+.compare-product-img-wrap .pc-carousel {
+    border-radius: 10px;
+}
+
+.myads-card-img .pc-carousel {
+    border-radius: 8px;
+}
+
+.myads-card-img .pc-empty,
+.compare-product-img-wrap .pc-empty {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}

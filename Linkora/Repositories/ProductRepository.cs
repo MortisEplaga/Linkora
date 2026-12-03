@@ -565,6 +565,28 @@ namespace Linkora.Repositories
             return reader.GetInt32(0);
         }
         public async Task<List<ProductMedia>> GetMediaAsync(int productId) => await QueryAsync("SELECT Id,FilePath,MediaType,SortOrder FROM ProductMedia WHERE ProductId = @Id ORDER BY SortOrder", r => new ProductMedia { Id = r.GetInt32(0), ProductId = productId, FilePath = r.GetString(1), MediaType = r.GetString(2), SortOrder = r.GetInt32(3) }, p => p.AddWithValue("@Id", productId));
+        public async Task LoadMediaAsync(IEnumerable<Product> products)
+        {
+            var list = products.Where(p => p != null).ToList();
+            if (list.Count == 0) return;
+
+            var (inClause, parameters) = BuildInClause(list.Select(p => p.Id), "@mid");
+            var rows = await QueryAsync(
+                $"SELECT ProductId,Id,FilePath,MediaType,SortOrder FROM ProductMedia WHERE ProductId IN ({inClause}) ORDER BY ProductId,SortOrder",
+                r => new ProductMedia
+                {
+                    ProductId = r.GetInt32(0),
+                    Id = r.GetInt32(1),
+                    FilePath = r.GetString(2),
+                    MediaType = r.GetString(3),
+                    SortOrder = r.GetInt32(4)
+                },
+                p => { foreach (var prm in parameters) p.Add(prm); });
+
+            var byProduct = rows.GroupBy(m => m.ProductId).ToDictionary(g => g.Key, g => g.ToList());
+            foreach (var product in list)
+                product.Media = byProduct.TryGetValue(product.Id, out var media) ? media : [];
+        }
         public async Task SaveMediaAsync(int productId, List<ProductMedia> media)
         {
             if (media is null || media.Count == 0) return;

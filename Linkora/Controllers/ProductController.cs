@@ -1,4 +1,4 @@
-﻿using Linkora.Models;
+using Linkora.Models;
 using Linkora.Repositories;
 using Linkora.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -133,6 +133,7 @@ namespace Linkora.Controllers
 
             if (!User.TryGetUserId(out int currentUserId) || product.UserId != currentUserId) await _productRepository.IncrementViewCountAsync(id);
             var similar = product.CategoryId.HasValue ? await _productRepository.GetSimilarAsync(product.CategoryId.Value, id) : [];
+            await _productRepository.LoadMediaAsync(similar);
 
             var paramValues = await _productRepository.GetParamDisplayValuesAsync(id, Request.GetLang());
             List<Parameter> paramDefs = [];
@@ -158,6 +159,7 @@ namespace Linkora.Controllers
             if (tab == "Purchased")
             {
                 var purchased = await _productRepository.GetPurchasedByUserAsync(userId);
+                await _productRepository.LoadMediaAsync(purchased);
                 var purchasedCount = await _productRepository.GetPurchasedConversationCountAsync(userId);
                 counts["Purchased"] = purchasedCount;
 
@@ -168,6 +170,7 @@ namespace Linkora.Controllers
             }
 
             var products = await _productRepository.GetByUserAsync(userId, tab);
+            await _productRepository.LoadMediaAsync(products);
             ViewBag.Products = products;
             ViewBag.Tab = tab;
             ViewBag.StatusCounts = counts;

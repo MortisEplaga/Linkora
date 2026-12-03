@@ -1,4 +1,4 @@
-﻿using Linkora.Repositories;
+using Linkora.Repositories;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Linkora.Controllers
@@ -6,10 +6,12 @@ namespace Linkora.Controllers
     public class FavouriteController : Controller
     {
         private readonly IFavouriteRepository _favouriteRepository;
+        private readonly IProductRepository _productRepository;
 
-        public FavouriteController(IFavouriteRepository favouriteRepository)
+        public FavouriteController(IFavouriteRepository favouriteRepository, IProductRepository productRepository)
         {
             _favouriteRepository = favouriteRepository;
+            _productRepository = productRepository;
         }
 
         [HttpPost]
@@ -36,6 +38,7 @@ namespace Linkora.Controllers
             if (!User.TryGetUserId(out int userId)) return RedirectToAction("Login", "Account");
 
             var (favs, cart) = await _favouriteRepository.GetUserItemsAsync(userId);
+            await _productRepository.LoadMediaAsync(favs.Concat(cart));
 
             ViewBag.Favs = favs;
             ViewBag.Cart = cart;

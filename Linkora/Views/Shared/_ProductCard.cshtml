@@ -2,14 +2,20 @@
 @model ProductCardViewModel
 @{
     var p = Model.Product;
+    var cardMedia = Linkora.Services.ProductThumbnails.CardMedia(p);
 }
 
 <a class="product-card @(p.EffectiveBoostTier != PromotionTier.Free ? "product-card-promoted" : "")"
    data-promo-top="@(p.EffectiveBoostTier >= PromotionTier.Top ? "true" : "false")"
    asp-controller="Product" asp-action="Details" asp-route-id="@p.Id">
     <div class="product-card-img">
-        <img src="@Linkora.Services.ProductThumbnails.Url(p.AvatarUrl)" alt="@p.Name"
-             onerror="this.src='/img/no-photo.svg'" />
+        @await Html.PartialAsync("_CardMediaCarousel", new CardMediaCarouselModel
+        {
+            Media = cardMedia,
+            Alt = p.Name,
+            ShowDots = true,
+            ShowCounter = true
+        })
 
         <div class="product-card-price-tag" @(p.Price.HasValue ? "" : Html.Raw("data-i18n=\"price_on_request\""))>
             <span class="price-value">@(p.Price.HasValue ? "€" + p.Price.Value.ToString("N2") : "Price on request")</span>

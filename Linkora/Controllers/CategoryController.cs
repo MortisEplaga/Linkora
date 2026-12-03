@@ -54,6 +54,7 @@ namespace Linkora.Controllers
             bool shippingOnly = Request.Query["shipping_only"].FirstOrDefault() == "1";
 
             var result = await _productRepository.GetByCategoryAsync(id, includeDescendants: true, sort, filters, rangeFrom, rangeTo, city, q, page, priceFrom, priceTo, priceOnly, shippingOnly);
+            await _productRepository.LoadMediaAsync(result.Items);
 
             ViewBag.City = city;
             ViewBag.Category = category;
