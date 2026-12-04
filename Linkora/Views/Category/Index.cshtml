@@ -51,12 +51,27 @@
                 </a>
             }
             <span class="sidebar-current">@category.Name</span>
-            @foreach (var child in children)
+            @if (children.Count > 0)
             {
-                <a class="sidebar-child"
-                   asp-controller="Category" asp-action="Index" asp-route-id="@child.Id">
-                    @child.Name
-                </a>
+                <div class="category-children" id="categoryChildren">
+                    <button type="button" class="category-children-toggle"
+                            aria-expanded="false" aria-controls="categoryChildrenList"
+                            onclick="toggleCategoryChildren(this)">
+                        <span class="category-children-toggle-label" data-i18n="category_children_label">Subcategories</span>
+                        <span class="category-children-toggle-count">@children.Count</span>
+                        <span class="category-children-chevron" aria-hidden="true">⌄</span>
+                    </button>
+                    <div class="category-children-list" id="categoryChildrenList">
+                        @foreach (var child in children)
+                        {
+                            <a class="sidebar-child"
+                               asp-controller="Category" asp-action="Index" asp-route-id="@child.Id">
+                                @child.Name
+                                <span class="sidebar-cat-count">@child.ListingCount</span>
+                            </a>
+                        }
+                    </div>
+                </div>
             }
         </nav>
 
@@ -553,7 +568,35 @@ const marker = new google.maps.marker.AdvancedMarkerElement({
 
     googleMap.fitBounds(bounds);
 }  
-function resetFilters(categoryId) {
+    function toggleCategoryChildren(button) {
+        const dropdown = button.closest('.category-children');
+        if (!dropdown) return;
+
+        const isOpen = dropdown.classList.toggle('category-children-open');
+        button.setAttribute('aria-expanded', String(isOpen));
+    }
+
+    function closeCategoryChildren(dropdown, restoreFocus = false) {
+        dropdown.classList.remove('category-children-open');
+        const button = dropdown.querySelector('.category-children-toggle');
+        button?.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) button?.focus();
+    }
+
+    document.addEventListener('click', event => {
+        document.querySelectorAll('.category-children.category-children-open').forEach(dropdown => {
+            if (!dropdown.contains(event.target)) closeCategoryChildren(dropdown);
+        });
+    });
+
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        document.querySelectorAll('.category-children.category-children-open').forEach(dropdown => {
+            closeCategoryChildren(dropdown, true);
+        });
+    });
+
+    function resetFilters(categoryId) {
         FiltersPanel?.close();
         window.location.href = '/Category/Index/' + categoryId;
     }

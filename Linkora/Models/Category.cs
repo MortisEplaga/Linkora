@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Linkora.Models
 {
@@ -13,6 +13,7 @@ namespace Linkora.Models
     {
         public int? ParentId { get; set; }
         public bool? HasPrice { get; set; }
+        public int ListingCount { get; set; }
     }
     public class Param : BaseCat
     {
