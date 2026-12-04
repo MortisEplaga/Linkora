@@ -18,12 +18,16 @@ namespace Linkora.Repositories
         private Category MapRow(SqlDataReader reader)
         {
             var nameEn = reader.GetString(reader.GetOrdinal("Name"));
+            var nameLv = reader.GetStringOrNull(reader.GetOrdinal("NameLV"));
+            var nameRu = reader.GetStringOrNull(reader.GetOrdinal("NameRU"));
             return new Category
             {
                 Id = reader.GetInt32(reader.GetOrdinal("Id")),
                 ParentId = reader.GetInt32OrNull(reader.GetOrdinal("ParentId")),
-                Name = Resolve(_httpContextAccessor.HttpContext.GetLang(), nameEn, reader.GetStringOrNull(reader.GetOrdinal("NameLV")), reader.GetStringOrNull(reader.GetOrdinal("NameRU"))),
+                Name = Resolve(_httpContextAccessor.HttpContext.GetLang(), nameEn, nameLv, nameRu),
                 NameEn = nameEn,
+                NameLV = nameLv,
+                NameRU = nameRu,
                 HasPrice = reader.GetBooleanOrDefault(reader.GetOrdinal("HasPrice")),
             };
         }
@@ -49,7 +53,20 @@ namespace Linkora.Repositories
             return result;
         }
         public async Task<Category?> GetByIdAsync(int id) => await QuerySingleAsync("SELECT Id, ParentId, Name, HasPrice, NameLV, NameRU FROM Category WHERE Id = @Id", MapRow, p => p.AddWithValue("@Id", id));
-        public async Task<List<Category>> GetChildrenAsync(int parentId) => await QueryAsync("SELECT Id, ParentId, Name, HasPrice, NameLV, NameRU FROM Category WHERE ParentId = @ParentId", MapRow, p => p.AddWithValue("@ParentId", parentId));
+        public async Task<List<Category>> GetChildrenAsync(int parentId) => await QueryAsync(@"
+            SELECT c.Id, c.ParentId, c.Name, c.HasPrice, c.NameLV, c.NameRU, COUNT(p.Id) AS ListingCount
+            FROM Category c
+            LEFT JOIN CategoryClosure cc ON cc.AncestorId = c.Id
+            LEFT JOIN Products p ON p.CategoryId = cc.DescendantId
+                AND (p.Status = 'active' OR p.Status IS NULL)
+            WHERE c.ParentId = @ParentId
+            GROUP BY c.Id, c.ParentId, c.Name, c.HasPrice, c.NameLV, c.NameRU
+            ORDER BY c.Id", r =>
+            {
+                var category = MapRow(r);
+                category.ListingCount = r.GetInt32(r.GetOrdinal("ListingCount"));
+                return category;
+            }, p => p.AddWithValue("@ParentId", parentId));
         public async Task<List<Category>> GetBreadcrumbAsync(int rootCategoryId, bool includeSelf = false)
         {
             var cacheKey = $"cat_breadcrumb_{rootCategoryId}_{_httpContextAccessor.HttpContext.GetLang()}";

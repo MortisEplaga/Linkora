@@ -1,6 +1,22 @@
-﻿<div class="catmenu-overlay" id="catMenuOverlay" onclick="closeCatMenu()"></div>
+<div class="catmenu-overlay" id="catMenuOverlay" onclick="closeCatMenu()"></div>
 
-<div class="catmenu" id="catMenu">
+<div class="catmenu" id="catMenu" aria-label="Category menu">
+    <div class="catmenu-search-area">
+        <div class="catmenu-search-wrap">
+            <label class="visually-hidden" for="catMenuSearch" data-i18n="catmenu_search_label">Search categories</label>
+            <svg class="catmenu-search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-4-4"></path>
+            </svg>
+            <input id="catMenuSearch" class="catmenu-search-input" type="text" autocomplete="off"
+                   placeholder="Search categories..." data-i18n-placeholder="catmenu_search_placeholder"
+                   role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
+                   aria-expanded="false" aria-controls="catMenuSearchResults" />
+            <button type="button" id="catMenuSearchClear" class="catmenu-search-clear" title="Clear search"
+                    data-i18n-title="catmenu_search_clear" aria-label="Clear category search" hidden>×</button>
+            <div class="catmenu-search-results" id="catMenuSearchResults" role="listbox" aria-labelledby="catMenuSearch"></div>
+        </div>
+    </div>
     <div class="catmenu-columns" id="catMenuColumns">
         <div class="catmenu-col" id="catMenuCol0"></div>
     </div>
