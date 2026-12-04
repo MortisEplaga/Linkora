@@ -1020,11 +1020,13 @@
 
     .floating-filter-actions {
         bottom: 10px;
+        width: 100%;
+        min-width: 0;
         padding: 10px 16px;
         gap: 8px;
         white-space: normal;
         flex-wrap: wrap;
-        justify-content: center;
+        justify-content: space-between;
     }
 
         .floating-filter-actions .param-apply-btn,
