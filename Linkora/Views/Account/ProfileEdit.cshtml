@@ -382,7 +382,6 @@
                     },
                     body: JSON.stringify(payload)
                 });
-                // Error pages, expired sessions and server failures may not return JSON.
                 data = await res.json().catch(() => null);
             } catch (error) {
                 console.error('Profile save request failed', error);

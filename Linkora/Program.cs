@@ -58,6 +58,8 @@ builder.Services.AddHostedService<ShipmentTrackingSyncService>();
 builder.Services.AddHostedService<ShipmentHandoverExpiryService>();
 builder.Services.AddHostedService<ShipmentAcceptanceExpiryService>();
 builder.Services.AddHostedService<ParcelLockerSyncService>();
+builder.Services.AddSingleton<SitemapService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SitemapService>());
 builder.Services.AddSingleton<IEmailQueue, EmailQueue>();
 builder.Services.AddSignalR();
 
@@ -157,7 +159,15 @@ try
         pattern: "r/{code}",
         defaults: new { controller = "Account", action = "Ref" });
     app.UseHttpsRedirection();
-    app.UseStaticFiles();
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = ctx =>
+        {
+            var name = ctx.File.Name;
+            if (name.StartsWith("sitemap", StringComparison.OrdinalIgnoreCase) || name.Equals("robots.txt", StringComparison.OrdinalIgnoreCase))
+                ctx.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    });
 
     app.UseRouting();
     app.UseAuthentication();

@@ -46,9 +46,6 @@ function collectParamValues() {
     if (priceInput?.dataset.paramId && priceInput.value) {
         params[priceInput.dataset.paramId] = priceInput.value;
     }
-    // Keep the entered price across category switches and language-change drafts;
-    // loadParams() reads it back via existingValues.price. The server ignores the
-    // non-numeric "price" key when parsing paramsJson.
     if (priceInput?.value) params.price = priceInput.value;
 
     return params;

@@ -155,9 +155,6 @@
     width: 100%;
 }
 
-/* Split scrolling (desktop): once the header scrolls away, the filters column and
-   the listings column scroll independently; at their edges the scroll chains back
-   to the page so the footer/header stay reachable. Enabled by category-scroll.js. */
 @media (min-width: 1025px) {
     .category-body.split-scroll > .category-left,
     .category-body.split-scroll > .category-content {
