@@ -443,8 +443,6 @@ namespace Linkora.Repositories
         public async Task<Dictionary<int, string>> GetParamValuesAsync(int productId) => (await QueryAsync("SELECT ParamId, Value FROM MapperProductParam WHERE ProductId = @ProductId", r => (ParamId: r.GetInt32(0), Value: r.GetStringOrDefault(1)), p => p.AddWithValue("@ProductId", productId))).ToDictionary(x => x.ParamId, x => x.Value); 
         public async Task<bool> CompleteDealAsync(int productId, int sellerId, int buyerId, bool includeArchived = false, bool? withDelivery = null)
         {
-            // A delivered parcel can outlive the listing's publication window, so the
-            // shipment flow is allowed to close deals on expired (Archived) listings too.
             string completableStatuses = includeArchived ? "('Active', 'Archived')" : "('Active')";
             string imagePath = null;
             int qty = 0;
@@ -480,8 +478,6 @@ namespace Linkora.Repositories
                 }
                 await using (var insertCmd = new SqlCommand(@"INSERT INTO Orders (OrderStatus,CreatedAt,Delivery,Qty,Price,ProductId,UserId) VALUES (@OrderStatus,GETDATE(),@Delivery,@Qty,@Price,@ProductId,@BuyerId)", conn, transaction))
                 {
-                    // The legacy 'With delivery' parameter is a checkbox stored as "true" (absent when
-                    // unchecked); normalize it to a bit so the insert also works without the parameter.
                     var deliveryFlag = withDelivery
                         ?? (string.Equals(delivery?.Trim(), "true", StringComparison.OrdinalIgnoreCase) || delivery?.Trim() == "1");
                     insertCmd.Parameters.AddWithValue("@OrderStatus", 1);
@@ -943,5 +939,6 @@ namespace Linkora.Repositories
         public async Task<List<int>> GetSubscriberIdsExcludingAsync(int sellerId, int excludeBuyerId) => await QueryAsync("SELECT FollowerId FROM Subscriptions WHERE FollowingId = @SellerId AND FollowerId != @BuyerId", r => r.GetInt32(0), p => { p.AddWithValue("@SellerId", sellerId); p.AddWithValue("@BuyerId", excludeBuyerId); });
         public async Task<int> ArchiveExpiredProductsAsync() => await ExecuteAsync(@"UPDATE Products SET Status = 'Archived' WHERE Status = 'Active' AND ((ExpiresAt IS NOT NULL AND ExpiresAt < GETDATE()) OR (ExpiresAt IS NULL AND DATEADD(DAY, PublishDurationDays, CreatedAt) < GETDATE()))");
         public async Task<List<(int Id, int UserId, string Name)>> GetProductsExpiringSoonAsync() => await QueryAsync(@"SELECT p.Id, p.UserId, p.Name FROM Products p WHERE p.Status = 'active' AND p.ExpiresAt IS NOT NULL AND p.ExpiresAt > SYSUTCDATETIME() AND p.ExpiresAt <= DATEADD(HOUR, 24, SYSUTCDATETIME())", r => (Id: r.GetInt32(0), UserId: r.GetInt32(1), Name: r.GetStringOrDefault(2)));
+        public async Task<List<(int Id, DateTime? CreatedAt)>> GetActiveForSitemapAsync() => await QueryAsync("SELECT Id, CreatedAt FROM Products WHERE (Status = 'active' OR Status IS NULL) ORDER BY Id", r => (Id: r.GetInt32(0), CreatedAt: r.GetDateTimeOrNull(1)));
     }
 }

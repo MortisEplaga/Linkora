@@ -237,8 +237,6 @@
         await loadExistingMedia(productId);
     });
 
-    // The saved address is a single "City, Street, House" string; split it back into the
-    // three fields and resolve the city/street ids so the autocomplete keeps working.
     async function restoreAddressFromProduct() {
         const raw = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(p.Address ?? ""));
         const parts = raw.split(',').map(s => s.trim()).filter(Boolean);
@@ -273,7 +271,6 @@
                 document.getElementById('houseField').style.display = 'block';
             }
         } catch (e) {
-            // Fields stay filled and editable even if the ids could not be resolved.
         }
     }
 

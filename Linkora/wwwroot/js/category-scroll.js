@@ -1,13 +1,3 @@
-/*
- * Split scrolling for category pages (desktop only).
- *
- * The page behaves like one whole document while the header part is visible:
- * wheeling anywhere (over the filters or over the tiles) first scrolls the
- * header away. Once the split section is pinned right below the sticky navbar,
- * the filters column and the listings column scroll independently. When a
- * column reaches its edge, scrolling chains back to the page, so the footer
- * (or the header again) is reachable exactly like on a whole page.
- */
 (function () {
     'use strict';
 
@@ -28,8 +18,6 @@
     if (typeof MQ.addEventListener === 'function') MQ.addEventListener('change', applyMode);
     else MQ.addListener(applyMode);
 
-    // Page scrollY at which the split section's top reaches the viewport top
-    // (the whole header, including the navbar, scrolls away as on a whole page).
     function pinPoint() {
         var top = body.getBoundingClientRect().top + window.scrollY;
         var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
@@ -41,7 +29,6 @@
         return null;
     }
 
-    // A nested scrollable (dropdown, etc.) inside a zone keeps its native scrolling.
     function innerScroller(target, zone) {
         var el = target;
         while (el && el !== zone && el !== document.body) {
@@ -55,8 +42,8 @@
     }
 
     function deltaPx(e) {
-        if (e.deltaMode === 1) return e.deltaY * 16;          // lines (Firefox)
-        if (e.deltaMode === 2) return e.deltaY * window.innerHeight; // pages
+        if (e.deltaMode === 1) return e.deltaY * 16;
+        if (e.deltaMode === 2) return e.deltaY * window.innerHeight;
         return e.deltaY;
     }
 
@@ -67,7 +54,7 @@
 
         var zone = zoneOf(e.target);
         if (!zone) return;
-        if (e.target.closest && e.target.closest('#listingMap')) return; // map zoom owns the wheel
+        if (e.target.closest && e.target.closest('#listingMap')) return;
         if (innerScroller(e.target, zone)) return;
 
         var delta = deltaPx(e);
@@ -78,28 +65,23 @@
         var step, rest;
 
         if (delta > 0 && y < pin - 1) {
-            // Header still visible: scroll the page first, hand the remainder to the zone.
             e.preventDefault();
             step = Math.min(delta, pin - y);
             window.scrollBy(0, step);
             rest = delta - step;
             if (rest > 0) zone.scrollTop += rest;
         } else if (delta < 0 && y > pin + 1) {
-            // Footer area: bring the split section back before scrolling the zone up.
             e.preventDefault();
             step = Math.max(delta, pin - y);
             window.scrollBy(0, step);
             rest = delta - step;
             if (rest < 0) zone.scrollTop += rest;
         } else if (delta < 0 && y < pin - 1 && zone.scrollTop > 0) {
-            // Header area, zone scrolled internally: the header comes back first too.
             e.preventDefault();
             step = Math.max(delta, -y);
             window.scrollBy(0, step);
             rest = delta - step;
             if (rest < 0) zone.scrollTop += rest;
         }
-        // Otherwise the zone scrolls natively; at its edges the scroll chains to the
-        // page (down to the footer, up to the header) — overscroll-behavior stays auto.
     }, { passive: false });
 })();

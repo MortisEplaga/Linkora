@@ -94,9 +94,6 @@ namespace Linkora.Services
             var notifications = services.GetRequiredService<INotificationService>();
             var products = services.GetRequiredService<IProductRepository>();
 
-            // Self-healing pass: close deals for delivered shipments even if the event-time
-            // completion failed earlier (e.g. a transient database error). Idempotent: once
-            // the listing becomes Succeeded it no longer matches the query.
             foreach (var delivered in await repo.GetDeliveredOpenDealRequestsAsync())
             {
                 ct.ThrowIfCancellationRequested();
@@ -168,9 +165,6 @@ namespace Linkora.Services
                 var applied = await repo.ApplyEventAsync(shipment.Id, status, source.Code, source.OccurredAtUtc);
                 if (!applied) continue;
 
-                // Events are applied in chronological order, so the cached instance tracks the
-                // current status; notify only on real transitions, not on every repeat scan
-                // (many carrier codes map to the same status, e.g. InTransit).
                 if (status.HasValue) shipment.Status = status.Value;
                 if (status is not (ShipmentStatus.Registered or ShipmentStatus.InTransit or ShipmentStatus.ArrivedAtLocker or ShipmentStatus.Delivered or ShipmentStatus.Returned or ShipmentStatus.Failed)) continue;
                 if (status.Value == previousStatus) continue;

@@ -121,5 +121,6 @@ namespace Linkora.Repositories
                     p.AddWithValue("@Id", userId);
                     p.AddWithValue("@Limit", limit);
                 });
+        public async Task<List<int>> GetActiveSellerIdsAsync() => await QueryAsync("SELECT DISTINCT UserId FROM Products WHERE UserId IS NOT NULL AND (Status = 'active' OR Status IS NULL)", r => r.GetInt32(0));
     }
 }

@@ -9,5 +9,6 @@ namespace Linkora.Repositories
         Task<List<CategoryCount>> GetCategoriesAsync(int userId, string lang);
         Task<PagedResult<Product>> GetProductsPagedAsync(int userId, int? categoryId, string sort, int page);
         Task<List<dynamic>> GetReviewsAsync(int userId, int limit = 50);
+        Task<List<int>> GetActiveSellerIdsAsync();
     }
 }

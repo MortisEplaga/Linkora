@@ -42,5 +42,6 @@ namespace Linkora.Repositories
         Task<int> ProcessMediaDeletionQueueAsync();
         Task<bool> HasActiveShipmentAsync(int productId);
         Task<List<(int Id, int UserId, string Name)>> GetProductsExpiringSoonAsync();
+        Task<List<(int Id, DateTime? CreatedAt)>> GetActiveForSitemapAsync();
     }
 }
