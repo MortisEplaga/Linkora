@@ -29,9 +29,25 @@ namespace Linkora.Models
 
     public static class ParcelSizes
     {
+        public static readonly string[] All = ["S", "M", "L"];
+        public static bool IsValid(string? size) =>
+            size != null && All.Contains(size.Trim().ToUpperInvariant());
 
-        public static readonly string[] All = ["XS", "S", "M", "L"];
-        public static bool IsValid(string? size) => size != null && All.Contains(size);
+        public static string GetDimensions(string? size) => size?.Trim().ToUpperInvariant() switch
+        {
+            "S" => "9 x 38 x 64cm",
+            "M" => "19 x 38 x 64cm",
+            "L" => "39 x 38 x 64cm",
+            _ => ""
+        };
+
+        public static string GetLabel(string? size) => size?.Trim().ToUpperInvariant() switch
+        {
+            "S" => "S izmērs (9 x 38 x 64cm)",
+            "M" => "M izmērs (19 x 38 x 64cm)",
+            "L" => "L izmērs (39 x 38 x 64cm)",
+            _ => size ?? ""
+        };
     }
 
     public static class ParcelRules

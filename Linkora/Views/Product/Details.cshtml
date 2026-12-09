@@ -1,4 +1,4 @@
-﻿@using Linkora.Models
+@using Linkora.Models
 @{
     var p = (Product)ViewBag.Product;
     var similar = (List<Product>)ViewBag.Similar;
@@ -364,7 +364,7 @@
             <div class="details-params">
                 <div class="details-param-row">
                     <span class="details-param-name" data-i18n="ship_parcel_size">Parcel size</span>
-                    <span class="details-param-value">@(p.ParcelSize ?? "—")</span>
+                    <span class="details-param-value" @(!string.IsNullOrEmpty(p.ParcelSize) ? Html.Raw($"data-i18n=\"ship_size_{p.ParcelSize}\"") : null)>@(string.IsNullOrEmpty(p.ParcelSize) ? "—" : ParcelSizes.GetLabel(p.ParcelSize))</span>
                 </div>
                 <div class="details-param-row">
                     <span class="details-param-name" data-i18n="ship_weight">Weight, kg</span>
