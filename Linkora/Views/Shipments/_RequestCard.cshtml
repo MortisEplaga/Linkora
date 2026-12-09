@@ -22,7 +22,8 @@
         <dd>@r.LockerName@(string.IsNullOrEmpty(r.LockerCity) ? "" : ", " + r.LockerCity)</dd>
 
         <dt data-i18n="ship_parcel_size">Parcel size</dt>
-        <dd>@(r.Size ?? r.ProductSize ?? "—")</dd>
+        @{ var cardSize = r.Size ?? r.ProductSize; }
+        <dd @(!string.IsNullOrEmpty(cardSize) ? Html.Raw($"data-i18n=\"ship_size_{cardSize}\"") : null)>@(string.IsNullOrEmpty(cardSize) ? "—" : ParcelSizes.GetLabel(cardSize))</dd>
 
         <dt data-i18n="ship_weight">Weight, kg</dt>
         <dd>@(parcelWeight.HasValue ? parcelWeight.Value.ToString("0.##", CultureInfo.InvariantCulture) : "—")</dd>

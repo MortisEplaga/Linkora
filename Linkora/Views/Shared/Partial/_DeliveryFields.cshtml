@@ -11,7 +11,7 @@
             <option value="" data-i18n="ship_size_ph">Select a size</option>
             @foreach (var size in ParcelSizes.All)
             {
-                <option value="@size" selected="@(Model.ParcelSize == size ? "selected" : null)">@size</option>
+                <option value="@size" selected="@(Model.ParcelSize == size ? "selected" : null)" data-i18n="ship_size_@size">@ParcelSizes.GetLabel(size)</option>
             }
         </select>
 
