@@ -6,6 +6,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>@ViewData["Title"] - Vena</title>
+    @await RenderSectionAsync("Head", required: false)
     <link rel="icon" type="image/x-icon" href="~/img/MiniLogo.svg" id="faviconLink" />
     <script src="~/js/icons.js"></script>
     <script> Icons.applyAsset(document.getElementById('faviconLink'), 'favicon') </script>

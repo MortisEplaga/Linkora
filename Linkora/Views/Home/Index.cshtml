@@ -1,0 +1,91 @@
+@model List<Category>
+
+@{
+    var lang = Context.GetLang();
+    ViewData["Title"] = lang switch
+    {
+        "en" => "Classifieds in Latvia",
+        "ru" => "Объявления в Латвии",
+        _ => "Sludinājumi Latvijā"
+    };
+    var description = lang switch
+    {
+        "en" => "Vena is a classifieds site in Latvia: transport, real estate, jobs, services, electronics and more.",
+        "ru" => "Vena — сайт объявлений в Латвии: транспорт, недвижимость, работа, услуги, электроника и другие категории.",
+        _ => "Vena — sludinājumu portāls Latvijā: transports, nekustamais īpašums, darbs, pakalpojumi, elektronika un citas kategorijas."
+    };
+    var allListingsUrl = Url.Action("Index", "Category", new { id = 3711 });
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var isBanned = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value == "banned";
+}
+
+@section Head {
+    <meta name="description" content="@description" />
+    <link rel="canonical" href="@ViewData["CanonicalUrl"]" />
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
+}
+
+<div class="home">
+    <section class="home-hero">
+        <h1 class="home-title" data-i18n="home_hero_title">Sludinājumi Latvijā</h1>
+        <p class="home-lead" data-i18n="home_hero_text">Pērciet, pārdodiet un piedāvājiet pakalpojumus vienuviet. Izvēlieties kategoriju vai publicējiet savu sludinājumu.</p>
+        <div class="home-actions">
+            <a class="home-btn home-btn-primary" href="@allListingsUrl" data-i18n="home_browse_btn">Skatīt sludinājumus</a>
+            @if (!isAuthenticated)
+            {
+                <button type="button" class="home-btn home-btn-secondary" onclick="openAuthModal('login')" data-i18n="post_ad_btn">+ Publicēt sludinājumu</button>
+            }
+            else if (!isBanned)
+            {
+                <a class="home-btn home-btn-secondary" asp-controller="Product" asp-action="Create" data-i18n="post_ad_btn">+ Publicēt sludinājumu</a>
+            }
+        </div>
+    </section>
+
+    <section>
+        <div class="home-section-head">
+            <h2 class="home-section-title" data-i18n="home_categories_title">Kategorijas</h2>
+            <a class="home-section-link" href="@allListingsUrl" data-i18n="home_all_listings">Visi sludinājumi</a>
+        </div>
+        <div class="home-categories">
+            @foreach (var category in Model)
+            {
+                <a class="home-category" asp-controller="Category" asp-action="Index" asp-route-id="@category.Id">
+                    <span class="home-category-icon" data-category-icon="@category.NameEn" aria-hidden="true"></span>
+                    <span class="home-category-name">@category.Name</span>
+                </a>
+            }
+        </div>
+    </section>
+
+    <section>
+        <div class="home-section-head">
+            <h2 class="home-section-title" data-i18n="home_how_title">Kā tas darbojas</h2>
+        </div>
+        <ol class="home-steps">
+            <li class="home-step">
+                <h3 data-i18n="home_step1_title">Atrodiet</h3>
+                <p data-i18n="home_step1_text">Pārlūkojiet kategorijas vai izmantojiet meklēšanu.</p>
+            </li>
+            <li class="home-step">
+                <h3 data-i18n="home_step2_title">Sazinieties</h3>
+                <p data-i18n="home_step2_text">Uzrakstiet pārdevējam ziņojumu tieši portālā.</p>
+            </li>
+            <li class="home-step">
+                <h3 data-i18n="home_step3_title">Vienojieties</h3>
+                <p data-i18n="home_step3_text">Vienojieties par cenu un saņemšanas veidu.</p>
+            </li>
+        </ol>
+    </section>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-category-icon]').forEach(el => {
+            el.innerHTML = Icons.getCategoryIcon(el.dataset.categoryIcon) || '';
+        });
+    </script>
+}
