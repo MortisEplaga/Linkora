@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -90,7 +90,7 @@ namespace Linkora.Services
 
             if (!string.IsNullOrWhiteSpace(request.ParcelSize) &&
                 !OmnivaParcelDimensions.TryGet(request.ParcelSize, out _, out _, out _))
-                return new(false, null, "PARCEL_SIZE_INVALID", "Only XS, S, M and L can be delivered to a parcel machine.");
+                return new(false, null, "PARCEL_SIZE_INVALID", "Only S, M and L can be delivered to a parcel machine.");
 
             var sender = request.Sender with { Phone = senderPhone };
             var receiver = request.Receiver with { Phone = receiverPhone };
@@ -373,7 +373,6 @@ namespace Linkora.Services
             length = width = height = null;
             switch (size?.Trim().ToUpperInvariant())
             {
-                case "XS": length = 0.64m; width = 0.38m; height = 0.05m; break;
                 case "S": length = 0.64m; width = 0.38m; height = 0.09m; break;
                 case "M": length = 0.64m; width = 0.38m; height = 0.19m; break;
                 case "L": length = 0.64m; width = 0.38m; height = 0.39m; break;

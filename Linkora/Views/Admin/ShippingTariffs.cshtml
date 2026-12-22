@@ -69,7 +69,7 @@
                         : "";
                     <div class="tariff-card">
                         <div class="tariff-card-head">
-                            <span class="tariff-card-title">@country · @size</span>
+                            <span class="tariff-card-title">@country · <span data-i18n="ship_size_@size">@ParcelSizes.GetLabel(size)</span></span>
                             @if (row is null)
                             {
                                 <span class="admin-badge admin-badge-pending" data-i18n="admin_tariff_empty">Not configured</span>

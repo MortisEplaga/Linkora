@@ -123,7 +123,7 @@
 
         document.getElementById('shipAcceptRequestId').value = requestId;
 
-        document.getElementById('shipAcceptSize').value = ['XS', 'S', 'M', 'L'].includes(productSize) ? productSize : '';
+        document.getElementById('shipAcceptSize').value = ['S', 'M', 'L'].includes(productSize) ? productSize : '';
         document.getElementById('shipAcceptWeight').value = card.dataset.productWeight || '';
 
 
