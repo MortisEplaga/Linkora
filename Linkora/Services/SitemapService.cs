@@ -238,12 +238,8 @@ namespace Linkora.Services
                 new XElement(SitemapNs + "urlset", elements));
         }
 
-        private static string Serialize(XDocument document)
-        {
-            using var writer = new StringWriter(CultureInfo.InvariantCulture);
-            document.Save(writer, SaveOptions.None);
-            return writer.ToString();
-        }
+        private static string Serialize(XDocument document) =>
+            $"{document.Declaration}{Environment.NewLine}{document}";
 
         private static void WriteAtomically(string path, string content)
         {
