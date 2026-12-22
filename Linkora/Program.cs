@@ -166,6 +166,8 @@ try
             var name = ctx.File.Name;
             if (name.StartsWith("sitemap", StringComparison.OrdinalIgnoreCase) || name.Equals("robots.txt", StringComparison.OrdinalIgnoreCase))
                 ctx.Context.Response.Headers.CacheControl = "no-cache";
+            if (name.StartsWith("sitemap", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+                ctx.Context.Response.ContentType = "application/xml; charset=utf-8";
         }
     });
 
