@@ -276,6 +276,10 @@ function togglePass(id, btn) {
     btn.style.opacity = input.type === 'text' ? '0.4' : '1';
 }
 
+// Tracks which auth fields the user has finished editing, so validation
+// error messages appear only on blur (and submit), not during typing.
+const authTouched = new Set();
+
 function checkStrength(input, prefix = 'rule') {
     const v = input.value;
     const set = (id, ok) => {
@@ -318,12 +322,24 @@ function updateRegisterButton() {
     const auth = window.AuthValidation;
     if (auth) {
         const emailMsg = auth.emailErrorMessage(emailVal);
-        auth.setError(emailError, emailMsg === 'auth_email_invalid' ? emailMsg : '');
-        auth.setError(emailDomainError, emailMsg === 'auth_email_domain_invalid' ? emailMsg : '');
         isEmailValid = emailMsg === '';
 
         isPhoneValid = auth.isValidPhone(phoneVal);
-        auth.setError(phoneError, isPhoneValid ? '' : 'auth_phone_invalid');
+
+        // Error messages are shown only after the user finishes typing a field
+        // (blur), or on submit — not while the field is being edited.
+        if (authTouched.has('email')) {
+            auth.setError(emailError, emailMsg === 'auth_email_invalid' ? emailMsg : '');
+            auth.setError(emailDomainError, emailMsg === 'auth_email_domain_invalid' ? emailMsg : '');
+        } else if (emailMsg === '') {
+            auth.setError(emailError, '');
+            auth.setError(emailDomainError, '');
+        }
+        if (authTouched.has('phone')) {
+            auth.setError(phoneError, isPhoneValid ? '' : 'auth_phone_invalid');
+        } else if (isPhoneValid) {
+            auth.setError(phoneError, '');
+        }
     } else {
         const emailRegex = /^[^\s\x40]+\x40[^\s\x40]+\.[^\s\x40]+$/;
         isEmailValid = emailVal !== '' && emailRegex.test(emailVal);
@@ -360,6 +376,10 @@ function submitRegister() {
 
     const auth = window.AuthValidation;
     if (auth) {
+        // Show inline errors on submit attempt as well.
+        authTouched.add('email');
+        authTouched.add('phone');
+        updateRegisterButton();
         if (!auth.isValidPhone(phoneValue)) {
             alert(translate('auth_phone_invalid'));
             return;
@@ -395,6 +415,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
     ['regUsername', 'regEmail', 'regPhone', 'modalRegPassword', 'modalRegConfirm'].forEach(id => {
         document.getElementById(id)?.addEventListener('input', updateRegisterButton);
+    });
+
+    ['regEmail', 'regPhone'].forEach(id => {
+        const el = document.getElementById(id);
+        el?.addEventListener('blur', function () {
+            authTouched.add(id === 'regEmail' ? 'email' : 'phone');
+            updateRegisterButton();
+        });
     });
 
     document.getElementById('modalChkTerms')?.addEventListener('change', updateRegisterButton); });

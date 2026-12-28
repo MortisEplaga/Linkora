@@ -72,7 +72,9 @@
         const auth = window.AuthValidation;
         if (!auth || !emailEl || !phoneEl) return;
 
-        function check() {
+        // Error messages are shown only after the user finishes typing a field
+        // (blur), or on submit — not while the field is being edited.
+        function showErrors() {
             let ok = true;
 
             const emailVal = emailEl.value.trim();
@@ -99,10 +101,21 @@
             return ok;
         }
 
+        function clearFieldError(el, errEls) {
+            const val = el.value.trim();
+            const valid = el === emailEl ? auth.emailErrorMessage(val) === '' : (val === '' || auth.isValidPhone(val));
+            if (valid) errEls.forEach(err => auth.setError(err, ''));
+        }
+
         form.addEventListener('submit', function (e) {
-            if (!check()) e.preventDefault();
+            if (!showErrors()) e.preventDefault();
         });
-        [emailEl, phoneEl].forEach(el => el && el.addEventListener('input', check));
+        [emailEl, phoneEl].forEach(el => {
+            if (!el) return;
+            const errEls = el === emailEl ? [emailErr, emailDomainErr] : [phoneErr];
+            el.addEventListener('input', () => clearFieldError(el, errEls));
+            el.addEventListener('blur', showErrors);
+        });
     }
 
     window.AuthValidation = {
