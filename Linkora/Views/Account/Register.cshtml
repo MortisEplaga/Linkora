@@ -36,7 +36,7 @@
         </div>
         <div class="auth-divider"><span data-i18n="or_text">or</span></div>
 
-        <form method="post" asp-controller="Account" asp-action="Register">
+        <form method="post" asp-controller="Account" asp-action="Register" id="registerPageForm">
             <input type="hidden" name="refCode" value="@ViewBag.RefCode" />
             <div class="auth-type-row">
                 <label class="auth-type-option">
@@ -66,18 +66,29 @@
                 <input type="email"
                        class="auth-input"
                        name="email"
+                       id="pageRegEmail"
                        placeholder="Email"
                        autocomplete="email"
                        required
                        data-i18n-placeholder="email_placeholder" />
+                <div id="pageEmailError" data-i18n="auth_email_invalid" style="color: red; display: none; font-size: 0.85em; margin-top: 5px;">
+                    Неверный формат email (ожидается: xxxxx@domen.dm)
+                </div>
+                <div id="pageEmailDomainError" data-i18n="auth_email_domain_invalid" style="color: red; display: none; font-size: 0.85em; margin-top: 5px;">
+                    Недопустимый домен email
+                </div>
             </div>
             <div class="auth-field">
                 <input type="tel"
                        class="auth-input"
                        name="phone"
+                       id="pageRegPhone"
                        placeholder="Phone"
                        autocomplete="tel"
                        data-i18n-placeholder="phone_placeholder" />
+                <div id="pagePhoneError" data-i18n="auth_phone_invalid" style="color: red; display: none; font-size: 0.85em; margin-top: 5px;">
+                    Неверный формат телефона (ожидается международный формат, например +375 29 123 45 67)
+                </div>
             </div>
             <div class="auth-field auth-field-password">
                 <input type="password"
