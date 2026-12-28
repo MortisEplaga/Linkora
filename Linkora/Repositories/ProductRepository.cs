@@ -610,6 +610,7 @@ namespace Linkora.Repositories
         public async Task DeleteAsync(int productId) => await DeleteProductCascade(productId);
         private async Task DeleteProductCascade(int productId)
         {
+            var deletedOptionParamIds = new List<int>();
             await ExecuteInTransactionAsync(async (conn, tx) =>
             {
                 foreach (var sql in new[]
@@ -621,6 +622,44 @@ namespace Linkora.Repositories
                     await using var queueCmd = new SqlCommand(sql, conn, tx);
                     queueCmd.Parameters.AddWithValue("@Id", productId);
                     await queueCmd.ExecuteNonQueryAsync();
+                }
+
+                // Delete unconfirmed select options that were used only by this product.
+                // Confirmed options are kept (admin may have already approved them), and options
+                // still referenced by other listings are left alone.
+                await using var orphanCmd = new SqlCommand(@"SELECT so.Id, so.ParamId FROM SelectOptions so
+                    INNER JOIN MapperProductParam mpp ON ',' + mpp.Value + ',' LIKE '%,' + CAST(so.Id AS VARCHAR) + ',%'
+                    WHERE mpp.ProductId = @Id AND so.IsConf = 0
+                      AND NOT EXISTS (SELECT 1 FROM MapperProductParam mpp2
+                                      WHERE mpp2.ProductId != @Id AND ',' + mpp2.Value + ',' LIKE '%,' + CAST(so.Id AS VARCHAR) + ',%')", conn, tx);
+                orphanCmd.Parameters.AddWithValue("@Id", productId);
+                var orphanOptionIds = new List<int>();
+                await using (var orphanReader = await orphanCmd.ExecuteReaderAsync())
+                {
+                    while (await orphanReader.ReadAsync())
+                    {
+                        orphanOptionIds.Add(orphanReader.GetInt32(0));
+                        deletedOptionParamIds.Add(orphanReader.GetInt32(1));
+                    }
+                }
+
+                if (orphanOptionIds.Count > 0)
+                {
+                    var (orphanInClause, orphanParams) = BuildInClause(orphanOptionIds, "@oid");
+                    void AddOrphanParams(SqlCommand cmd)
+                    {
+                        foreach (var prm in orphanParams) cmd.Parameters.AddWithValue(prm.ParameterName, prm.Value);
+                    }
+                    await using (var relCmd = new SqlCommand($"DELETE FROM SelectOptionRelations WHERE ParentOptionId IN ({orphanInClause}) OR ChildOptionId IN ({orphanInClause})", conn, tx))
+                    {
+                        AddOrphanParams(relCmd);
+                        await relCmd.ExecuteNonQueryAsync();
+                    }
+                    await using (var optDelCmd = new SqlCommand($"DELETE FROM SelectOptions WHERE Id IN ({orphanInClause})", conn, tx))
+                    {
+                        AddOrphanParams(optDelCmd);
+                        await optDelCmd.ExecuteNonQueryAsync();
+                    }
                 }
 
                 var deleteSteps = new[]
@@ -649,6 +688,15 @@ namespace Linkora.Repositories
                     await cmd.ExecuteNonQueryAsync();
                 }
             });
+
+            if (deletedOptionParamIds.Count == 0) return;
+
+            foreach (var paramId in deletedOptionParamIds.Distinct())
+                foreach (var lang in new[] { "en", "lv", "ru" })
+                    _cache.Remove($"select_options_{paramId}_{lang}");
+
+            var cacheVersion = _cache.TryGetValue("select_options_cache_version", out int version) ? version : 0;
+            _cache.Set("select_options_cache_version", cacheVersion + 1);
         }
         public async Task<(List<AdminConfOptionRow> Items, int TotalCount)> GetUnconfirmedOptionsAsync()
         {
