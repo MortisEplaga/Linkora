@@ -297,6 +297,8 @@ function updateRegisterButton() {
     const checkboxEl = getEl('modalChkTerms');
     const button = getEl('registerBtn');
     const emailError = getEl('emailError');
+    const emailDomainError = getEl('emailDomainError');
+    const phoneError = getEl('phoneError');
 
     if (!button) return;
 
@@ -307,19 +309,35 @@ function updateRegisterButton() {
 
     const getVal = el => (el?.value ?? '').toString().trim();
 
-    const emailRegex = /^[^\s\x40]+\x40[^\s\x40]+\.[^\s\x40]+$/;
     const emailVal = getVal(emailEl);
-    const isEmailValid = emailVal !== '' && emailRegex.test(emailVal);
+    const phoneVal = getVal(phoneEl);
 
-    if (emailError) {
-        emailError.style.display = (emailVal !== '' && !isEmailValid) ? 'block' : 'none';
+    let isEmailValid = emailVal !== '';
+    let isPhoneValid = phoneVal !== '';
+
+    const auth = window.AuthValidation;
+    if (auth) {
+        const emailMsg = auth.emailErrorMessage(emailVal);
+        auth.setError(emailError, emailMsg === 'auth_email_invalid' ? emailMsg : '');
+        auth.setError(emailDomainError, emailMsg === 'auth_email_domain_invalid' ? emailMsg : '');
+        isEmailValid = emailMsg === '';
+
+        isPhoneValid = auth.isValidPhone(phoneVal);
+        auth.setError(phoneError, isPhoneValid ? '' : 'auth_phone_invalid');
+    } else {
+        const emailRegex = /^[^\s\x40]+\x40[^\s\x40]+\.[^\s\x40]+$/;
+        isEmailValid = emailVal !== '' && emailRegex.test(emailVal);
+        if (emailError) {
+            emailError.style.display = (emailVal !== '' && !isEmailValid) ? 'block' : 'none';
+        }
     }
 
     const allFilled =
         getVal(usernameEl) !== '' &&
         emailVal !== '' &&
-        getVal(phoneEl) !== '' &&
         isEmailValid &&
+        phoneVal !== '' &&
+        isPhoneValid &&
         getVal(passwordEl) !== '' &&
         getVal(confirmEl) !== '' &&
         checkboxEl.checked;
@@ -338,6 +356,19 @@ function submitRegister() {
     if (!phoneValue) {
         alert(translate('phone_required'));
         return;
+    }
+
+    const auth = window.AuthValidation;
+    if (auth) {
+        if (!auth.isValidPhone(phoneValue)) {
+            alert(translate('auth_phone_invalid'));
+            return;
+        }
+        const emailMsg = auth.emailErrorMessage(document.getElementById('regEmail')?.value ?? '');
+        if (emailMsg) {
+            alert(translate(emailMsg));
+            return;
+        }
     }
 
     const usernameEl = document.getElementById('regUsername');

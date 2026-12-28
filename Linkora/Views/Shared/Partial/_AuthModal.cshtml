@@ -1,4 +1,4 @@
-﻿<div class="modal-overlay" id="authOverlay" onclick="closeAuthModal()"></div>
+<div class="modal-overlay" id="authOverlay" onclick="closeAuthModal()"></div>
 <div class="modal" id="authModal">
     <button class="modal-close" onclick="closeAuthModal()">✕</button>
     <div class="auth-tabs">
@@ -81,11 +81,17 @@
             <div id="emailError" data-i18n="auth_email_invalid" style="color: red; display: none; font-size: 0.85em; margin-top: 5px;">
                 Неверный формат email (ожидается: xxxxx@domen.dm)
             </div>
+            <div id="emailDomainError" data-i18n="auth_email_domain_invalid" style="color: red; display: none; font-size: 0.85em; margin-top: 5px;">
+                Недопустимый домен email
+            </div>
         </div>
         <div class="auth-field">
             <input type="tel" class="auth-input" id="regPhone"
                    placeholder="Phone"
                    data-i18n-placeholder="auth_phone_ph" />
+            <div id="phoneError" data-i18n="auth_phone_invalid" style="color: red; display: none; font-size: 0.85em; margin-top: 5px;">
+                Неверный формат телефона (ожидается международный формат, например +375 29 123 45 67)
+            </div>
         </div>
         <div class="auth-field auth-field-password">
             <input type="password" class="auth-input" id="modalRegPassword"
