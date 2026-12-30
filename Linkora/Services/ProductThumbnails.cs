@@ -19,9 +19,14 @@ public static class ProductThumbnails
         if (!original.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) return original;
         var name = original[Prefix.Length..];
         if (!IsImageName(name)) return original;
-        return width == 480
-            ? "/product-thumbnail/" + Uri.EscapeDataString(name)
-            : "/product-thumbnail/" + Uri.EscapeDataString(name) + "?w=" + width;
+        var escapedName = Uri.EscapeDataString(name);
+        var url = width == 480
+            ? "/product-thumbnail/" + escapedName
+            : "/product-thumbnail/" + escapedName + "?w=" + width;
+
+        // A regenerated variant must produce a new URL. Otherwise browsers can
+        // keep serving the old immutable response even after the file is fixed.
+        return url + (width == 480 ? "?" : "&") + "v=" + CacheKey(name, width);
     }
 
     // Builds a srcset attribute value for the standard variant widths.
@@ -58,18 +63,83 @@ public static class ProductThumbnails
 
     private static string LegacyThumbnailPath(string name) => Path.Combine(Folder, "thumbs", name + ".webp");
 
+    private static string CacheKey(string name, int width)
+    {
+        try
+        {
+            var path = VariantPath(name, width);
+            if (width == 480 && !File.Exists(path)) path = LegacyThumbnailPath(name);
+            if (!File.Exists(path)) path = Path.Combine(Folder, name);
+            if (!File.Exists(path)) return "0";
+
+            var file = new FileInfo(path);
+            return $"{file.LastWriteTimeUtc.Ticks:x}-{file.Length:x}";
+        }
+        catch (IOException) { return "0"; }
+        catch (UnauthorizedAccessException) { return "0"; }
+    }
+
     public static string? ExistingPath(string name, int width = 480)
     {
-        if (!IsImageName(name) || !File.Exists(Path.Combine(Folder, name))) return null;
+        if (!IsImageName(name) || width <= 0) return null;
+        var source = Path.Combine(Folder, name);
+        if (!File.Exists(source)) return null;
+
         var path = VariantPath(name, width);
-        if (File.Exists(path)) return path;
+        if (IsValidVariant(source, path, width)) return path;
         if (width == 480)
         {
             var legacy = LegacyThumbnailPath(name);
-            if (File.Exists(legacy)) return legacy;
+            if (IsValidVariant(source, legacy, width)) return legacy;
         }
         return null;
     }
+
+    // An existing file is not necessarily a valid thumbnail: an earlier bug
+    // wrote 1x1 WebP files, and the old code trusted any file with this name.
+    private static bool IsValidVariant(string sourcePath, string targetPath, int width)
+    {
+        if (!File.Exists(targetPath)) return false;
+        try
+        {
+            using var sourceCodec = SKCodec.Create(sourcePath);
+            using var targetCodec = SKCodec.Create(targetPath);
+            if (sourceCodec == null || targetCodec == null) return false;
+
+            var sourceInfo = sourceCodec.Info;
+            var targetInfo = targetCodec.Info;
+            if (sourceInfo.Width <= 0 || sourceInfo.Height <= 0) return false;
+
+            var (expectedWidth, expectedHeight) = CalculateScaledDimensions(sourceInfo.Width, sourceInfo.Height, width);
+            if (SwapsDimensions(sourceCodec.EncodedOrigin))
+            {
+                var swap = expectedWidth;
+                expectedWidth = expectedHeight;
+                expectedHeight = swap;
+            }
+            return targetInfo.Width == expectedWidth && targetInfo.Height == expectedHeight;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static (int Width, int Height) CalculateScaledDimensions(int sourceWidth, int sourceHeight, int? maxDimension)
+    {
+        if (!maxDimension.HasValue) return (sourceWidth, sourceHeight);
+
+        // Divide as double: integer division makes images smaller than the
+        // requested width scale to zero and then become a 1x1 thumbnail.
+        var scale = Math.Min(1d, (double)maxDimension.Value / Math.Max(sourceWidth, sourceHeight));
+        var width = Math.Max(1, (int)Math.Round(sourceWidth * scale));
+        var height = Math.Max(1, (int)Math.Round(sourceHeight * scale));
+        return (width, height);
+    }
+
+    private static bool SwapsDimensions(SKEncodedOrigin origin) =>
+        origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
+                 or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
 
     // Generates all standard variant sizes for the image.
     public static async Task<string?> GenerateAsync(string name, CancellationToken ct = default)
@@ -84,17 +154,24 @@ public static class ProductThumbnails
         return first;
     }
 
+    // Generates one requested variant, repairing an invalid existing file.
+    public static Task<string?> GenerateAsync(string name, int width, CancellationToken ct = default)
+    {
+        if (!IsImageName(name) || width <= 0) return Task.FromResult<string?>(null);
+        return GenerateVariantAsync(name, width, ct);
+    }
+
     private static async Task<string?> GenerateVariantAsync(string name, int width, CancellationToken ct)
     {
         var source = Path.Combine(Folder, name);
         var target = VariantPath(name, width);
-        if (!File.Exists(source)) return null;
-        if (File.Exists(target)) return target;
+        if (width <= 0 || !File.Exists(source)) return null;
+        if (IsValidVariant(source, target, width)) return target;
         await GenerationLimit.WaitAsync(ct);
         try
         {
             if (!File.Exists(source)) return null;
-            if (File.Exists(target)) return target;
+            if (IsValidVariant(source, target, width)) return target;
             ct.ThrowIfCancellationRequested();
 
             using var codec = SKCodec.Create(source);
@@ -218,14 +295,7 @@ public static class ProductThumbnails
 
     private static byte[]? EncodeWebP(SKBitmap bitmap, SKEncodedOrigin origin, int? maxDimension, int quality)
     {
-        var width = bitmap.Width;
-        var height = bitmap.Height;
-        if (maxDimension.HasValue)
-        {
-            var scale = Math.Min(1d, maxDimension.Value / Math.Max(width, height));
-            width = Math.Max(1, (int)Math.Round(width * scale));
-            height = Math.Max(1, (int)Math.Round(height * scale));
-        }
+        var (width, height) = CalculateScaledDimensions(bitmap.Width, bitmap.Height, maxDimension);
 
         // Avoid a canvas and an additional bitmap when no transform is needed.
         // Besides being cheaper, this keeps the full-size conversion path
@@ -237,8 +307,7 @@ public static class ProductThumbnails
             if (direct != null) return direct;
         }
 
-        var swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
-                      or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        var swapped = SwapsDimensions(origin);
         using var canvasBitmap = new SKBitmap(swapped ? height : width, swapped ? width : height, SKColorType.Rgba8888, SKAlphaType.Premul);
         using (var canvas = new SKCanvas(canvasBitmap))
         using (var image = SKImage.FromBitmap(bitmap))

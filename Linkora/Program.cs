@@ -168,6 +168,12 @@ try
         OnPrepareResponse = ctx =>
         {
             var name = ctx.File.Name;
+            var requestPath = ctx.Context.Request.Path;
+            // Migrated images can retain old JPEG/PNG responses in browsers.
+            // Always revalidate these user-content files instead of relying on
+            // heuristic caching; thumbnail URLs also carry a file version.
+            if (requestPath.StartsWithSegments("/img/products") || requestPath.StartsWithSegments("/img/avatars"))
+                ctx.Context.Response.Headers.CacheControl = "no-cache";
             if (name.StartsWith("sitemap", StringComparison.OrdinalIgnoreCase) || name.Equals("robots.txt", StringComparison.OrdinalIgnoreCase))
                 ctx.Context.Response.Headers.CacheControl = "no-cache";
             if (name.StartsWith("sitemap", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
