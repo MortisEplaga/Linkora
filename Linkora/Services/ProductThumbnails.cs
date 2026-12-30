@@ -134,17 +134,30 @@ public static class ProductThumbnails
     {
         try
         {
-            using var ms = new MemoryStream(data);
-            using var codec = SKCodec.Create(ms);
-            if (codec == null) return null;
-            var info = codec.Info;
-            if (info.Width <= 0 || info.Height <= 0) return null;
-            using var bitmap = SKBitmap.Decode(codec);
-            if (bitmap == null) return null;
-            return EncodeWebP(bitmap, codec.EncodedOrigin, null, quality);
+            using var skData = SKData.CreateCopy(data);
+            using var codec = SKCodec.Create(skData);
+            if (codec != null)
+            {
+                var info = codec.Info;
+                if (info.Width > 0 && info.Height > 0)
+                {
+                    using var bitmap = SKBitmap.Decode(codec);
+                    if (bitmap != null)
+                        return EncodeWebP(bitmap, codec.EncodedOrigin, null, quality);
+                }
+            }
+
+            // Fallback: some images fail SKCodec but decode via SKImage.FromEncodedData
+            // (see SkiaSharp issues #1621 / #2429). EXIF orientation is not applied here.
+            using var image = SKImage.FromEncodedData(skData);
+            if (image == null) return null;
+            using var fallbackBitmap = SKBitmap.FromImage(image);
+            if (fallbackBitmap == null) return null;
+            return EncodeWebP(fallbackBitmap, SKEncodedOrigin.TopLeft, null, quality);
         }
-        catch
+        catch (Exception ex)
         {
+            Console.Error.WriteLine($"ProductThumbnails.ConvertToWebP failed: {ex}");
             return null;
         }
     }
