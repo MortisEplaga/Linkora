@@ -85,6 +85,8 @@ function rangeSync(input, side) {
 
     if (side === 'from' && to.value !== '' && val > parseFloat(to.value)) from.value = to.value;
     if (side === 'to' && from.value !== '' && val < parseFloat(from.value)) to.value = from.value;
+
+    if (window.DualRangeSlider) window.DualRangeSlider.sync(wrap);
 }
 function toggleOptions(btn) {
     const block = btn.parentElement;

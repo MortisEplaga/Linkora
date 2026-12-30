@@ -477,7 +477,8 @@
 }
 
 .param-range {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
 }
 
@@ -496,6 +497,95 @@
         border-color: #aaa;
         background: #fff;
     }
+
+.dual-range {
+    grid-column: 1 / -1;
+    position: relative;
+    height: 22px;
+    margin: 6px 10px 2px;
+    touch-action: none;
+}
+
+.dual-range-track {
+    position: absolute;
+    top: 9px;
+    left: 0;
+    right: 0;
+    height: 4px;
+    border-radius: 2px;
+    background: #e0e0e0;
+    cursor: pointer;
+}
+
+.dual-range-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--from-pct, 0%);
+    right: calc(100% - var(--to-pct, 100%));
+    border-radius: 2px;
+    background: var(--accent, #00b0a3);
+}
+
+.dual-range-thumb {
+    position: absolute;
+    top: 50%;
+    left: var(--from-pct, 0%);
+    transform: translate(-50%, -50%);
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 2px solid var(--accent, #00b0a3);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+    cursor: grab;
+    z-index: 2;
+}
+
+.dual-range-thumb-to {
+    left: var(--to-pct, 100%);
+}
+
+    .dual-range-thumb:hover,
+    .dual-range-thumb:focus-visible {
+        box-shadow: 0 0 0 4px rgba(0, 176, 163, 0.18);
+        outline: none;
+    }
+
+    .dual-range-thumb:active {
+        cursor: grabbing;
+    }
+
+.dual-range-active-from .dual-range-thumb-from,
+.dual-range-active-to .dual-range-thumb-to {
+    z-index: 3;
+    transform: translate(-50%, -50%) scale(1.12);
+}
+
+.dual-range-bubble {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: #1a1a1a;
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+}
+
+.dual-range-thumb:hover .dual-range-bubble,
+.dual-range-thumb:focus-visible .dual-range-bubble,
+.dual-range-active-from .dual-range-thumb-from .dual-range-bubble,
+.dual-range-active-to .dual-range-thumb-to .dual-range-bubble {
+    opacity: 1;
+}
 
 .listing-toolbar {
     display: flex;
@@ -1340,6 +1430,20 @@
         border-color: #00b0a3;
         color: var(--input-text, #ffffff);
     }
+
+.dark-theme .dual-range-track {
+    background: var(--input-border, #4a4a4a);
+}
+
+.dark-theme .dual-range-thumb {
+    background: var(--input-bg, #2c2c2c);
+    border-color: #26d9cb;
+}
+
+.dark-theme .dual-range-bubble {
+    background: #00b0a3;
+    color: #0e1515;
+}
 
 .dark-theme .listing-view-btn.active,
 .dark-theme .listing-view-btn:hover {

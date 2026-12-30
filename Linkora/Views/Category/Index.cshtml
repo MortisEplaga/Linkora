@@ -82,6 +82,7 @@
             var activeRangeTo = (Dictionary<int, decimal>)ViewBag.RangeTo;
             var priceFrom = (decimal?)ViewBag.PriceFrom;
             var priceTo = (decimal?)ViewBag.PriceTo;
+            var priceMax = (decimal)(ViewBag.PriceMax ?? 1000m);
             var priceOnly = (bool)(ViewBag.PriceOnly ?? false);
             var shippingOnly = (bool)(ViewBag.ShippingOnly ?? false);
             var showPriceFilter = category.HasPrice == true;
@@ -107,7 +108,7 @@
                 {
                     <div class="param-block">
                         <div class="param-title" data-i18n="price_label">Price, €</div>
-                        <div class="param-range">
+                        <div class="param-range" data-min="0" data-max="@priceMax" data-step="0.01">
                             <input type="number" class="param-range-input param-range-from"
                                    name="price_from" min="0" step="0.01"
                                    placeholder="From" data-i18n-placeholder="filter_from"
@@ -447,6 +448,7 @@
 
 <script src="https://unpkg.com/@@googlemaps/markerclusterer/dist/index.min.js"></script>
 <script src="~/js/param-utils.js"></script>
+<script src="~/js/dual-range-slider.js" asp-append-version="true"></script>
 <script src="~/js/filters-panel.js"></script>
 <script src="~/js/category-scroll.js" asp-append-version="true"></script>
 <script>
