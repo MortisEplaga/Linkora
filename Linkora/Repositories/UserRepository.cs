@@ -61,6 +61,7 @@ namespace Linkora.Repositories
                     p.AddWithValue("@A", (object?)user.AvatarUrl ?? DBNull.Value);
                 }))[0];
         public async Task UpdateAvatarAsync(int userId, string avatarUrl) => await ExecuteAsync("UPDATE Users SET AvatarUrl = @A WHERE Id = @Id", p => { p.AddWithValue("@A", avatarUrl); p.AddWithValue("@Id", userId); });
+        public async Task<int> RewriteAvatarPathAsync(string oldPath, string newPath) => await ExecuteAsync("UPDATE Users SET AvatarUrl = @NewPath WHERE AvatarUrl = @OldPath", p => { p.AddWithValue("@OldPath", oldPath); p.AddWithValue("@NewPath", newPath); });
         public async Task<string> EnsureUniqueUsernameAsync(string baseUsername)
         {
             await using var conn = await OpenConnectionAsync();

@@ -988,5 +988,6 @@ namespace Linkora.Repositories
         public async Task<int> ArchiveExpiredProductsAsync() => await ExecuteAsync(@"UPDATE Products SET Status = 'Archived' WHERE Status = 'Active' AND ((ExpiresAt IS NOT NULL AND ExpiresAt < GETDATE()) OR (ExpiresAt IS NULL AND DATEADD(DAY, PublishDurationDays, CreatedAt) < GETDATE()))");
         public async Task<List<(int Id, int UserId, string Name)>> GetProductsExpiringSoonAsync() => await QueryAsync(@"SELECT p.Id, p.UserId, p.Name FROM Products p WHERE p.Status = 'active' AND p.ExpiresAt IS NOT NULL AND p.ExpiresAt > SYSUTCDATETIME() AND p.ExpiresAt <= DATEADD(HOUR, 24, SYSUTCDATETIME())", r => (Id: r.GetInt32(0), UserId: r.GetInt32(1), Name: r.GetStringOrDefault(2)));
         public async Task<List<(int Id, DateTime? CreatedAt)>> GetActiveForSitemapAsync() => await QueryAsync("SELECT Id, CreatedAt FROM Products WHERE (Status = 'active' OR Status IS NULL) ORDER BY Id", r => (Id: r.GetInt32(0), CreatedAt: r.GetDateTimeOrNull(1)));
+        public async Task<int> RewriteImagePathAsync(string oldPath, string newPath) => await ExecuteAsync(@"UPDATE ProductMedia SET FilePath = @NewPath WHERE FilePath = @OldPath; UPDATE Products SET AvatarUrl = @NewPath WHERE AvatarUrl = @OldPath;", p => { p.AddWithValue("@OldPath", oldPath); p.AddWithValue("@NewPath", newPath); });
     }
 }

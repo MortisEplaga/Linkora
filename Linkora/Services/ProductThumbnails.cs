@@ -8,15 +8,28 @@ public static class ProductThumbnails
     private const string Prefix = "/img/products/";
     private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
         { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp" };
+    private static readonly int[] VariantWidths = { 480, 800, 1200, 1600 };
     private static readonly SemaphoreSlim GenerationLimit = new(2);
     private static string Folder => Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "img", "products");
 
-    public static string Url(string? original)
+    public static string Url(string? original, int width = 480)
     {
         if (string.IsNullOrEmpty(original)) return "/img/no-photo.svg";
         if (!original.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) return original;
         var name = original[Prefix.Length..];
-        return IsImageName(name) ? "/product-thumbnail/" + Uri.EscapeDataString(name) : original;
+        if (!IsImageName(name)) return original;
+        return width == 480
+            ? "/product-thumbnail/" + Uri.EscapeDataString(name)
+            : "/product-thumbnail/" + Uri.EscapeDataString(name) + "?w=" + width;
+    }
+
+    // Builds a srcset attribute value for the standard variant widths.
+    public static string Srcset(string? original, IEnumerable<int>? widths = null)
+    {
+        if (string.IsNullOrEmpty(original) || !original.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) return "";
+        var name = original[Prefix.Length..];
+        if (!IsImageName(name)) return "";
+        return string.Join(", ", (widths ?? VariantWidths).Select(w => $"{Url(original, w)} {w}w"));
     }
 
     public static List<ProductMedia> CardMedia(Product? product, int max = 6)
@@ -40,20 +53,40 @@ public static class ProductThumbnails
         name.IndexOfAny(['/', '\\', ':', '?', '#']) < 0 &&
         Extensions.Contains(Path.GetExtension(name));
 
-    private static string ThumbnailPath(string name) => Path.Combine(Folder, "thumbs", name + ".webp");
+    private static string VariantPath(string name, int width) => Path.Combine(Folder, "thumbs", $"{name}.{width}.webp");
 
-    public static string? ExistingPath(string name)
+    private static string LegacyThumbnailPath(string name) => Path.Combine(Folder, "thumbs", name + ".webp");
+
+    public static string? ExistingPath(string name, int width = 480)
     {
         if (!IsImageName(name) || !File.Exists(Path.Combine(Folder, name))) return null;
-        var path = ThumbnailPath(name);
-        return File.Exists(path) ? path : null;
+        var path = VariantPath(name, width);
+        if (File.Exists(path)) return path;
+        if (width == 480)
+        {
+            var legacy = LegacyThumbnailPath(name);
+            if (File.Exists(legacy)) return legacy;
+        }
+        return null;
     }
 
+    // Generates all standard variant sizes for the image.
     public static async Task<string?> GenerateAsync(string name, CancellationToken ct = default)
     {
         if (!IsImageName(name)) return null;
         var source = Path.Combine(Folder, name);
-        var target = ThumbnailPath(name);
+        if (!File.Exists(source)) return null;
+
+        var first = await GenerateVariantAsync(name, VariantWidths[0], ct);
+        for (int i = 1; i < VariantWidths.Length; i++)
+            await GenerateVariantAsync(name, VariantWidths[i], ct);
+        return first;
+    }
+
+    private static async Task<string?> GenerateVariantAsync(string name, int width, CancellationToken ct)
+    {
+        var source = Path.Combine(Folder, name);
+        var target = VariantPath(name, width);
         if (!File.Exists(source)) return null;
         if (File.Exists(target)) return target;
         await GenerationLimit.WaitAsync(ct);
@@ -71,29 +104,14 @@ public static class ProductThumbnails
             if (bitmap == null) return null;
             ct.ThrowIfCancellationRequested();
 
-            var scale = Math.Min(1d, 480d / Math.Max(info.Width, info.Height));
-            var width = Math.Max(1, (int)Math.Round(info.Width * scale));
-            var height = Math.Max(1, (int)Math.Round(info.Height * scale));
-            var origin = codec.EncodedOrigin;
-            var swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
-            using var thumbnail = new SKBitmap(swapped ? height : width, swapped ? width : height, SKColorType.Rgba8888, SKAlphaType.Premul);
-            using (var canvas = new SKCanvas(thumbnail))
-            using (var image = SKImage.FromBitmap(bitmap))
-            {
-                canvas.Clear(SKColors.Transparent);
-                var transform = Orientation(origin, width, height);
-                canvas.SetMatrix(in transform);
-                canvas.DrawImage(image, new SKRect(0, 0, width, height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
-                canvas.Flush();
-            }
-            using var encoded = thumbnail.Encode(SKEncodedImageFormat.Webp, 75);
-            if (encoded == null) return null;
+            var data = EncodeWebP(bitmap, codec.EncodedOrigin, width, 75);
+            if (data == null) return null;
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             var temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                await using (var stream = File.Create(temp)) encoded.SaveTo(stream);
+                await using (var stream = File.Create(temp)) await stream.WriteAsync(data, ct);
                 ct.ThrowIfCancellationRequested();
                 if (!File.Exists(source)) return null;
                 File.Move(temp, target, true);
@@ -104,10 +122,61 @@ public static class ProductThumbnails
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Could not generate thumbnail for {name}: {ex.Message}");
+            Console.Error.WriteLine($"Could not generate thumbnail for {name} ({width}px): {ex.Message}");
             return null;
         }
         finally { GenerationLimit.Release(); }
+    }
+
+    // Re-encodes an image as WebP (quality 80), applying EXIF orientation.
+    // Returns null when the image cannot be decoded or encoded.
+    public static byte[]? ConvertToWebP(byte[] data, int quality = 80)
+    {
+        try
+        {
+            using var ms = new MemoryStream(data);
+            using var codec = SKCodec.Create(ms);
+            if (codec == null) return null;
+            var info = codec.Info;
+            if (info.Width <= 0 || info.Height <= 0) return null;
+            using var bitmap = SKBitmap.Decode(codec);
+            if (bitmap == null) return null;
+            return EncodeWebP(bitmap, codec.EncodedOrigin, null, quality);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static byte[]? EncodeWebP(SKBitmap bitmap, SKEncodedOrigin origin, int? maxDimension, int quality)
+    {
+        var width = bitmap.Width;
+        var height = bitmap.Height;
+        if (maxDimension.HasValue)
+        {
+            var scale = Math.Min(1d, maxDimension.Value / Math.Max(width, height));
+            width = Math.Max(1, (int)Math.Round(width * scale));
+            height = Math.Max(1, (int)Math.Round(height * scale));
+        }
+
+        var swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
+                      or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        using var canvasBitmap = new SKBitmap(swapped ? height : width, swapped ? width : height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using (var canvas = new SKCanvas(canvasBitmap))
+        using (var image = SKImage.FromBitmap(bitmap))
+        {
+            canvas.Clear(SKColors.Transparent);
+            var transform = Orientation(origin, width, height);
+            canvas.SetMatrix(in transform);
+            canvas.DrawImage(image, new SKRect(0, 0, width, height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+            canvas.Flush();
+        }
+        using var encoded = canvasBitmap.Encode(SKEncodedImageFormat.Webp, quality);
+        if (encoded == null) return null;
+        using var ms = new MemoryStream();
+        encoded.SaveTo(ms);
+        return ms.ToArray();
     }
 
     private static SKMatrix Orientation(SKEncodedOrigin origin, int width, int height) => origin switch
@@ -127,7 +196,12 @@ public static class ProductThumbnails
         if (string.IsNullOrEmpty(original) || !original.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) return;
         var name = original[Prefix.Length..];
         if (!IsImageName(name)) return;
-        var thumbnail = ThumbnailPath(name);
-        if (File.Exists(thumbnail)) File.Delete(thumbnail);
+        foreach (var width in VariantWidths)
+        {
+            var path = VariantPath(name, width);
+            if (File.Exists(path)) File.Delete(path);
+        }
+        var legacy = LegacyThumbnailPath(name);
+        if (File.Exists(legacy)) File.Delete(legacy);
     }
 }

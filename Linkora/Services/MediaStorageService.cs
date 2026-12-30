@@ -75,12 +75,32 @@ namespace Linkora.Services
                 if (HasExecutableOrScriptSignature(header)) continue;
                 if (!ValidateContentSignature(header, ext, out var isVideo)) continue;
 
-                var name = $"{Guid.NewGuid():N}{ext}";
-                var fullPath = Path.Combine(folder, name);
-                await using (var fs = File.Create(fullPath))
+                // Convert still images to WebP on upload so the server never serves
+                // legacy formats (JPEG/PNG/BMP) to clients. GIFs and WebP are kept as-is.
+                byte[] fileBytes;
+                await using (var rs = file.OpenReadStream())
+                using (var ms = new MemoryStream())
                 {
-                    await file.CopyToAsync(fs, ct);
+                    await rs.CopyToAsync(ms, ct);
+                    fileBytes = ms.ToArray();
                 }
+                if (fileBytes.Length == 0) continue;
+
+                var storedExt = ext;
+                var storedBytes = fileBytes;
+                if (!isVideo && ext != ".gif" && ext != ".webp")
+                {
+                    var webp = ProductThumbnails.ConvertToWebP(fileBytes);
+                    if (webp != null)
+                    {
+                        storedExt = ".webp";
+                        storedBytes = webp;
+                    }
+                }
+
+                var name = $"{Guid.NewGuid():N}{storedExt}";
+                var fullPath = Path.Combine(folder, name);
+                await File.WriteAllBytesAsync(fullPath, storedBytes, ct);
 
                 if (!isVideo) await ProductThumbnails.GenerateAsync(name, ct);
 
@@ -119,12 +139,31 @@ namespace Linkora.Services
             if (HasExecutableOrScriptSignature(header)) return null;
             if (!ValidateContentSignature(header, ext, out _)) return null;
 
+            byte[] data;
+            await using (var rs = file.OpenReadStream())
+            using (var ms = new MemoryStream())
+            {
+                await rs.CopyToAsync(ms, ct);
+                data = ms.ToArray();
+            }
+            if (data.Length == 0) return null;
+
+            if (ext != ".gif" && ext != ".webp")
+            {
+                var webp = ProductThumbnails.ConvertToWebP(data);
+                if (webp != null)
+                {
+                    ext = ".webp";
+                    data = webp;
+                }
+            }
+
             var folder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "img", "avatars");
             Directory.CreateDirectory(folder);
 
             var name = $"{Guid.NewGuid():N}{ext}";
             var fullPath = Path.Combine(folder, name);
-            await using (var fs = File.Create(fullPath)) await file.CopyToAsync(fs, ct);
+            await File.WriteAllBytesAsync(fullPath, data, ct);
 
             return $"/img/avatars/{name}";
         }
@@ -211,6 +250,17 @@ namespace Linkora.Services
 
             var ext = DetectImageExtension(header);
             if (ext == null || !ValidateContentSignature(header, ext, out _)) return (null, "unsupported image format");
+
+            // Convert legacy still formats to WebP so the server never serves them.
+            if (ext != ".gif" && ext != ".webp")
+            {
+                var webp = ProductThumbnails.ConvertToWebP(data);
+                if (webp != null)
+                {
+                    ext = ".webp";
+                    data = webp;
+                }
+            }
 
             var folder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "img", "products");
             Directory.CreateDirectory(folder);
