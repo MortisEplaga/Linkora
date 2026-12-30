@@ -54,7 +54,7 @@ namespace Linkora.Controllers
             bool shippingOnly = Request.Query["shipping_only"].FirstOrDefault() == "1";
 
             var priceBounds = await _productRepository.GetPriceBoundsAsync(id, includeDescendants: true);
-            var priceMax = RoundUpPrice(Math.Max(priceBounds.Max, Math.Max(priceFrom ?? 0, priceTo ?? 0)));
+            var priceMax = Math.Max(100000m, RoundUpPrice(Math.Max(priceBounds.Max, Math.Max(priceFrom ?? 0, priceTo ?? 0))));
 
             var result = await _productRepository.GetByCategoryAsync(id, includeDescendants: true, sort, filters, rangeFrom, rangeTo, city, q, page, priceFrom, priceTo, priceOnly, shippingOnly);
             await _productRepository.LoadMediaAsync(result.Items);

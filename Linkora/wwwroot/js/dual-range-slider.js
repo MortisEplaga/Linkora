@@ -2,6 +2,7 @@
     'use strict';
 
     const configs = new WeakMap();
+    const LOG_MAX_STOPS = 600;
     let drag = null;
 
     function parseNumber(value) {
@@ -23,6 +24,50 @@
     function format(value, step) {
         const decimals = step < 1 ? Math.min(6, Math.ceil(-Math.log10(step))) : 0;
         return Number(value.toFixed(decimals)).toString();
+    }
+
+    // Step grows with the price decade: 0.1 (<10), 1 (10..99), 10 (100..999), 100, 1000, ...
+    function logStepFor(value) {
+        const base = Math.max(1, value);
+        return Math.pow(10, Math.floor(Math.log10(base)) - 1);
+    }
+
+    function buildLogStops(min, max) {
+        let factor = 1;
+        for (;;) {
+            const stops = [min];
+            let v = min;
+            let guard = 0;
+            while (v < max && guard++ <= LOG_MAX_STOPS) {
+                const step = logStepFor(v) * factor;
+                v = Math.min(max, Number((Math.round((v + step) / step) * step).toFixed(6)));
+                if (v <= stops[stops.length - 1]) v = max;
+                stops.push(v);
+            }
+            if (stops.length <= LOG_MAX_STOPS || factor >= 1000) return stops;
+            factor *= 2;
+        }
+    }
+
+    function nearestStopIndex(stops, value) {
+        let lo = 0, hi = stops.length - 1;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (stops[mid] < value) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo > 0 && Math.abs(stops[lo - 1] - value) <= Math.abs(stops[lo] - value)) return lo - 1;
+        return lo;
+    }
+
+    function formatTick(value) {
+        if (value >= 1000000) return (value / 1000000) + 'M';
+        if (value >= 1000) return (value / 1000) + 'k';
+        return String(value);
+    }
+
+    function displayStep(cfg, value) {
+        return cfg.isLog ? logStepFor(Math.max(value, cfg.min)) : cfg.dragStep;
     }
 
     function getConfig(wrap) {
@@ -51,13 +96,16 @@
         const span = max - min;
         // Keep slider resolution practical even when the input step is tiny (e.g. 0.01 for price).
         const dragStep = span / step <= 240 ? step : niceStep(span / 200, step);
+        const isLog = wrap.dataset.scale === 'log' && max > min;
+        const stops = isLog ? buildLogStops(min, max) : null;
 
-        return { wrap, from, to, min, max, step, dragStep };
+        return { wrap, from, to, min, max, step, dragStep, isLog, stops };
     }
 
     function snap(value, cfg) {
-        let result = Math.min(cfg.max, Math.max(cfg.min, value));
-        result = Math.round((result - cfg.min) / cfg.dragStep) * cfg.dragStep + cfg.min;
+        const clamped = Math.min(cfg.max, Math.max(cfg.min, value));
+        if (cfg.isLog) return cfg.stops[nearestStopIndex(cfg.stops, clamped)];
+        let result = Math.round((clamped - cfg.min) / cfg.dragStep) * cfg.dragStep + cfg.min;
         result = Math.min(cfg.max, Math.max(cfg.min, result));
         return Number(result.toFixed(6));
     }
@@ -79,7 +127,31 @@
     }
 
     function percent(value, cfg) {
-        return ((value - cfg.min) / (cfg.max - cfg.min)) * 100;
+        const clamped = Math.min(cfg.max, Math.max(cfg.min, value));
+        if (cfg.isLog) {
+            const stops = cfg.stops;
+            let lo = 0, hi = stops.length - 1;
+            while (lo < hi) {
+                const mid = Math.ceil((lo + hi) / 2);
+                if (stops[mid] <= clamped) lo = mid;
+                else hi = mid - 1;
+            }
+            const next = Math.min(stops.length - 1, lo + 1);
+            const frac = stops[next] > stops[lo] ? (clamped - stops[lo]) / (stops[next] - stops[lo]) : 0;
+            return ((lo + frac) / (stops.length - 1)) * 100;
+        }
+        return ((clamped - cfg.min) / (cfg.max - cfg.min)) * 100;
+    }
+
+    function buildTicksHtml(cfg) {
+        const ticks = [cfg.min];
+        for (let d = 10; d < cfg.max; d *= 10) {
+            if (d > cfg.min) ticks.push(d);
+        }
+        ticks.push(cfg.max);
+        return '<div class="dual-range-ticks">' + ticks.map(t =>
+            '<span class="dual-range-tick" style="left:' + percent(t, cfg).toFixed(2) + '%">' + formatTick(t) + '</span>'
+        ).join('') + '</div>';
     }
 
     function render(cfg) {
@@ -96,9 +168,9 @@
         slider.style.setProperty('--to-pct', toPct + '%');
 
         [[fromThumb, fromVal], [toThumb, toVal]].forEach(([thumb, value]) => {
-            const text = format(value, cfg.dragStep);
-            thumb.setAttribute('aria-valuemin', format(cfg.min, cfg.dragStep));
-            thumb.setAttribute('aria-valuemax', format(cfg.max, cfg.dragStep));
+            const text = format(value, displayStep(cfg, value));
+            thumb.setAttribute('aria-valuemin', format(cfg.min, displayStep(cfg, cfg.min)));
+            thumb.setAttribute('aria-valuemax', format(cfg.max, displayStep(cfg, cfg.max)));
             thumb.setAttribute('aria-valuenow', text);
             thumb.setAttribute('aria-valuetext', text);
             const bubble = thumb.querySelector('.dual-range-bubble');
@@ -114,8 +186,8 @@
         if (side === 'from') fromVal = Math.min(fromVal, toVal);
         else toVal = Math.max(toVal, fromVal);
 
-        cfg.from.value = format(fromVal, cfg.dragStep);
-        cfg.to.value = format(toVal, cfg.dragStep);
+        cfg.from.value = format(fromVal, displayStep(cfg, fromVal));
+        cfg.to.value = format(toVal, displayStep(cfg, toVal));
         render(cfg);
 
         if (fireChange) {
@@ -126,6 +198,10 @@
 
     function valueFromX(clientX, trackRect, cfg) {
         const ratio = Math.min(1, Math.max(0, (clientX - trackRect.left) / trackRect.width));
+        if (cfg.isLog) {
+            const idx = Math.round(ratio * (cfg.stops.length - 1));
+            return cfg.stops[idx];
+        }
         return cfg.min + ratio * (cfg.max - cfg.min);
     }
 
@@ -169,6 +245,27 @@
         let target = null;
         const current = readValues(cfg);
         const value = side === 'from' ? current.fromVal : current.toVal;
+
+        if (cfg.isLog) {
+            const stops = cfg.stops;
+            const idx = nearestStopIndex(stops, value);
+            let next;
+            switch (ev.key) {
+                case 'ArrowLeft':
+                case 'ArrowDown': next = idx - 1; break;
+                case 'ArrowRight':
+                case 'ArrowUp': next = idx + 1; break;
+                case 'PageDown': next = idx - 10; break;
+                case 'PageUp': next = idx + 10; break;
+                case 'Home': next = 0; break;
+                case 'End': next = stops.length - 1; break;
+                default: return;
+            }
+            ev.preventDefault();
+            applyValue(cfg, side, stops[Math.min(stops.length - 1, Math.max(0, next))], true);
+            return;
+        }
+
         switch (ev.key) {
             case 'ArrowLeft':
             case 'ArrowDown': target = value - cfg.dragStep; break;
@@ -192,13 +289,14 @@
             if (!cfg) return;
 
             const slider = document.createElement('div');
-            slider.className = 'dual-range';
+            slider.className = cfg.isLog ? 'dual-range dual-range-with-ticks' : 'dual-range';
             slider.innerHTML =
                 '<div class="dual-range-track"><div class="dual-range-fill"></div></div>' +
                 '<button type="button" class="dual-range-thumb dual-range-thumb-from" role="slider">' +
                 '<span class="dual-range-bubble"></span></button>' +
                 '<button type="button" class="dual-range-thumb dual-range-thumb-to" role="slider">' +
-                '<span class="dual-range-bubble"></span></button>';
+                '<span class="dual-range-bubble"></span></button>' +
+                (cfg.isLog ? buildTicksHtml(cfg) : '');
 
             const fromThumb = slider.querySelector('.dual-range-thumb-from');
             const toThumb = slider.querySelector('.dual-range-thumb-to');
