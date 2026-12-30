@@ -1,4 +1,4 @@
-﻿@model CardMediaCarouselModel
+@model CardMediaCarouselModel
 @{
     var media = Model.Media ?? [];
 }
@@ -27,12 +27,22 @@ else
                     }
                     else if (i == 0)
                     {
-                        <img src="@mediaUrl" alt="@Model.Alt"
+                        <img src="@Linkora.Services.ProductThumbnails.Url(m.FilePath, 800)"
+                             srcset="@Linkora.Services.ProductThumbnails.Srcset(m.FilePath)"
+                             sizes="(max-width: 600px) 90vw, 320px"
+                             alt="@Model.Alt"
+                             loading="eager"
+                             decoding="async"
                              onerror="this.src='/img/no-photo.svg'" />
                     }
                     else
                     {
-                        <img data-src="@mediaUrl" alt="@Model.Alt"
+                        <img data-src="@Linkora.Services.ProductThumbnails.Url(m.FilePath, 800)"
+                             data-srcset="@Linkora.Services.ProductThumbnails.Srcset(m.FilePath)"
+                             data-sizes="(max-width: 600px) 90vw, 320px"
+                             alt="@Model.Alt"
+                             loading="lazy"
+                             decoding="async"
                              onerror="this.src='/img/no-photo.svg'" />
                     }
                 </div>

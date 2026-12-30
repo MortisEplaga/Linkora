@@ -36,15 +36,24 @@
                             }
                             else if (i == 0)
                             {
-                                <img class="dg-media" src="@dm.FilePath" alt="@p.Name"
+                                <img class="dg-media" src="@Linkora.Services.ProductThumbnails.Url(dm.FilePath, 800)"
+                                     srcset="@Linkora.Services.ProductThumbnails.Srcset(dm.FilePath)"
+                                     sizes="(max-width: 768px) 100vw, 640px"
+                                     alt="@p.Name"
+                                     loading="eager"
+                                     decoding="async"
                                      onerror="this.src='/img/no-photo.svg'"
                                      onclick="openLightbox(0)"
                                      style="cursor:zoom-in" />
                             }
                             else
                             {
-                                <img class="dg-media" data-src="@dm.FilePath" alt="@p.Name"
+                                <img class="dg-media" data-src="@Linkora.Services.ProductThumbnails.Url(dm.FilePath, 800)"
+                                     data-srcset="@Linkora.Services.ProductThumbnails.Srcset(dm.FilePath)"
+                                     data-sizes="(max-width: 768px) 100vw, 640px"
+                                     alt="@p.Name"
                                      loading="lazy"
+                                     decoding="async"
                                      onerror="this.src='/img/no-photo.svg'"
                                      onclick="openLightbox(@i)"
                                      style="cursor:zoom-in" />
@@ -79,6 +88,8 @@
                                     onclick="window.DetailsGallery && DetailsGallery.go(@i)" aria-label="Photo @(i + 1)">
                                 <img src="@Linkora.Services.ProductThumbnails.Url(tm.FilePath)"
                                      alt=""
+                                     loading="lazy"
+                                     decoding="async"
                                      onerror="this.src='/img/no-photo.svg'" />
                             </button>
                         }

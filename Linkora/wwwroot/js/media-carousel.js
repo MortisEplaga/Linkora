@@ -46,6 +46,14 @@
             if (!el.dataset.src) return;
             el.src = el.dataset.src;
             el.removeAttribute('data-src');
+            if (el.dataset.srcset) {
+                el.srcset = el.dataset.srcset;
+                el.removeAttribute('data-srcset');
+            }
+            if (el.dataset.sizes) {
+                el.sizes = el.dataset.sizes;
+                el.removeAttribute('data-sizes');
+            }
         });
     }
 
