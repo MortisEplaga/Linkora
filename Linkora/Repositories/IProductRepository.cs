@@ -43,5 +43,6 @@ namespace Linkora.Repositories
         Task<bool> HasActiveShipmentAsync(int productId);
         Task<List<(int Id, int UserId, string Name)>> GetProductsExpiringSoonAsync();
         Task<List<(int Id, DateTime? CreatedAt)>> GetActiveForSitemapAsync();
+        Task<int> RewriteImagePathAsync(string oldPath, string newPath);
     }
 }

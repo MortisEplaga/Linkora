@@ -58,6 +58,10 @@ builder.Services.AddHostedService<ShipmentTrackingSyncService>();
 builder.Services.AddHostedService<ShipmentHandoverExpiryService>();
 builder.Services.AddHostedService<ShipmentAcceptanceExpiryService>();
 builder.Services.AddHostedService<ParcelLockerSyncService>();
+// ONE-TIME MIGRATION: converts legacy JPEG/PNG/BMP images already on the
+// server to WebP and rewrites DB paths. Uncomment to run once, then comment
+// back out and restart so it does not run on every boot.
+// builder.Services.AddHostedService<LegacyImageMigrationService>();
 builder.Services.AddSingleton<SitemapService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<SitemapService>());
 builder.Services.AddSingleton<IEmailQueue, EmailQueue>();

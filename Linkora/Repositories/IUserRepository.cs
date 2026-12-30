@@ -10,6 +10,7 @@ namespace Linkora.Repositories
         Task<User?> GetByEmailAsync(string email);
         Task<int> CreateGoogleUserAsync(User user);
         Task UpdateAvatarAsync(int userId, string avatarUrl);
+        Task<int> RewriteAvatarPathAsync(string oldPath, string newPath);
         Task<string> EnsureUniqueUsernameAsync(string baseUsername);
         Task<User?> GetByConfirmationTokenAsync(string token);
         Task ConfirmEmailAsync(string token);
