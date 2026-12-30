@@ -51,7 +51,26 @@ public class LegacyImageMigrationService : BackgroundService
 
     private async Task<int> ConvertFolderAsync(string folder, string urlPrefix, Func<string, string, Task> rewritePath, CancellationToken ct)
     {
-        if (!Directory.Exists(folder)) return 0;
+        if (!Directory.Exists(folder))
+        {
+            _logger.LogWarning("Migration folder does not exist: {Folder}", folder);
+            return 0;
+        }
+
+        // Pre-flight: verify the folder is writable before converting files.
+        // A missing write permission is the most common cause of a migration
+        // that converts nothing (see UnauthorizedAccessException on write).
+        try
+        {
+            var probe = Path.Combine(folder, ".migration-write-test-" + Guid.NewGuid().ToString("N"));
+            await File.WriteAllTextAsync(probe, "test", ct);
+            File.Delete(probe);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Migration folder is not writable: {Folder}. Skipping this folder - fix file permissions first.", folder);
+            return 0;
+        }
 
         int count = 0;
         foreach (var file in Directory.EnumerateFiles(folder))
