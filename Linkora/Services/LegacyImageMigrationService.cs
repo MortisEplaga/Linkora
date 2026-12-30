@@ -87,22 +87,24 @@ public class LegacyImageMigrationService : BackgroundService
             try
             {
                 var data = await File.ReadAllBytesAsync(file, ct);
-                var webp = ProductThumbnails.ConvertToWebP(data);
+                var webp = ProductThumbnails.ConvertToWebP(data, logger: _logger);
                 if (webp == null)
                 {
-                    _logger.LogWarning("Skipping {File}: could not decode for WebP conversion", oldName);
+                    _logger.LogWarning("Skipping {File}: WebP conversion failed ({Length} bytes read)", oldName, data.Length);
                     continue;
                 }
 
+                var oldUrl = urlPrefix + oldName;
+                var newUrl = urlPrefix + newName;
+
                 await File.WriteAllBytesAsync(newPath, webp, ct);
-                File.Delete(file);
 
                 // Generate responsive variants for the new WebP file.
                 await ProductThumbnails.GenerateAsync(newName, ct);
 
-                var oldUrl = urlPrefix + oldName;
-                var newUrl = urlPrefix + newName;
+                // Keep the original until the database paths are updated.
                 await rewritePath(oldUrl, newUrl);
+                File.Delete(file);
 
                 count++;
                 _logger.LogInformation("Converted {Old} -> {New}", oldUrl, newUrl);

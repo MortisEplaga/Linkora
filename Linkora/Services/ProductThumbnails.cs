@@ -1,4 +1,5 @@
 using Linkora.Models;
+using Microsoft.Extensions.Logging;
 using SkiaSharp;
 
 namespace Linkora.Services;
@@ -130,36 +131,89 @@ public static class ProductThumbnails
 
     // Re-encodes an image as WebP (quality 80), applying EXIF orientation.
     // Returns null when the image cannot be decoded or encoded.
-    public static byte[]? ConvertToWebP(byte[] data, int quality = 80)
+    public static byte[]? ConvertToWebP(byte[] data, int quality = 80, ILogger? logger = null)
     {
+        if (data == null || data.Length == 0)
+        {
+            logger?.LogWarning("Cannot convert empty image data to WebP");
+            return null;
+        }
+
+        var encodedOrigin = SKEncodedOrigin.TopLeft;
+
+        // Keep the two decode paths independent. In particular, an exception
+        // from SKCodec must not prevent the SKImage fallback from running.
         try
         {
             using var skData = SKData.CreateCopy(data);
-            using var codec = SKCodec.Create(skData);
-            if (codec != null)
+            if (skData != null)
             {
-                var info = codec.Info;
-                if (info.Width > 0 && info.Height > 0)
+                using var codec = SKCodec.Create(skData);
+                if (codec != null)
                 {
-                    using var bitmap = SKBitmap.Decode(codec);
-                    if (bitmap != null)
-                        return EncodeWebP(bitmap, codec.EncodedOrigin, null, quality);
+                    encodedOrigin = codec.EncodedOrigin;
+                    var info = codec.Info;
+                    if (info.Width > 0 && info.Height > 0)
+                    {
+                        using var bitmap = SKBitmap.Decode(codec);
+                        if (bitmap != null)
+                        {
+                            var converted = EncodeWebP(bitmap, codec.EncodedOrigin, null, quality);
+                            if (converted != null) return converted;
+                        }
+                    }
                 }
             }
-
-            // Fallback: some images fail SKCodec but decode via SKImage.FromEncodedData
-            // (see SkiaSharp issues #1621 / #2429). EXIF orientation is not applied here.
-            using var image = SKImage.FromEncodedData(skData);
-            if (image == null) return null;
-            using var fallbackBitmap = SKBitmap.FromImage(image);
-            if (fallbackBitmap == null) return null;
-            return EncodeWebP(fallbackBitmap, SKEncodedOrigin.TopLeft, null, quality);
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"ProductThumbnails.ConvertToWebP failed: {ex}");
-            return null;
+            logger?.LogWarning(ex, "SkiaSharp codec decoding failed; trying SKImage fallback ({Length} input bytes)", data.Length);
+            if (logger == null) Console.Error.WriteLine($"ProductThumbnails codec decoding failed: {ex}");
         }
+
+        try
+        {
+            // Some images are rejected by SKCodec but can be decoded by
+            // SKImage.FromEncodedData (see SkiaSharp issues #1621 / #2429).
+            // Reuse the codec's origin when it was available so EXIF
+            // orientation is still applied by EncodeWebP.
+            using var image = SKImage.FromEncodedData(data);
+            if (image != null)
+            {
+                using var bitmap = SKBitmap.FromImage(image);
+                if (bitmap != null)
+                {
+                    var converted = EncodeWebP(bitmap, encodedOrigin, null, quality);
+                    if (converted != null) return converted;
+                }
+
+                // Avoid another bitmap allocation if bitmap conversion is the
+                // part that failed. This is a last-resort encoding path.
+                var convertedImage = EncodeImageAsWebP(image, quality);
+                if (convertedImage != null) return convertedImage;
+            }
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "SkiaSharp image fallback failed ({Length} input bytes)", data.Length);
+            if (logger == null) Console.Error.WriteLine($"ProductThumbnails image fallback failed: {ex}");
+        }
+
+        logger?.LogWarning("Could not decode or encode image data as WebP ({Length} input bytes)", data.Length);
+        if (logger == null)
+            Console.Error.WriteLine($"ProductThumbnails.ConvertToWebP failed: could not decode or encode {data.Length} input bytes");
+        return null;
+    }
+
+    private static byte[]? EncodeImageAsWebP(SKImage image, int quality)
+    {
+        if (image == null) return null;
+        using var encoded = image.Encode(SKEncodedImageFormat.Webp, quality);
+        if (encoded == null) return null;
+
+        using var ms = new MemoryStream();
+        encoded.SaveTo(ms);
+        return ms.Length > 0 ? ms.ToArray() : null;
     }
 
     private static byte[]? EncodeWebP(SKBitmap bitmap, SKEncodedOrigin origin, int? maxDimension, int quality)
@@ -171,6 +225,16 @@ public static class ProductThumbnails
             var scale = Math.Min(1d, maxDimension.Value / Math.Max(width, height));
             width = Math.Max(1, (int)Math.Round(width * scale));
             height = Math.Max(1, (int)Math.Round(height * scale));
+        }
+
+        // Avoid a canvas and an additional bitmap when no transform is needed.
+        // Besides being cheaper, this keeps the full-size conversion path
+        // independent of SKCanvas on minimal Linux installations.
+        if (maxDimension is null && origin == SKEncodedOrigin.TopLeft)
+        {
+            using var image = SKImage.FromBitmap(bitmap);
+            var direct = EncodeImageAsWebP(image, quality);
+            if (direct != null) return direct;
         }
 
         var swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
@@ -185,11 +249,9 @@ public static class ProductThumbnails
             canvas.DrawImage(image, new SKRect(0, 0, width, height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
             canvas.Flush();
         }
-        using var encoded = canvasBitmap.Encode(SKEncodedImageFormat.Webp, quality);
-        if (encoded == null) return null;
-        using var ms = new MemoryStream();
-        encoded.SaveTo(ms);
-        return ms.ToArray();
+
+        using var outputImage = SKImage.FromBitmap(canvasBitmap);
+        return EncodeImageAsWebP(outputImage, quality);
     }
 
     private static SKMatrix Orientation(SKEncodedOrigin origin, int width, int height) => origin switch
