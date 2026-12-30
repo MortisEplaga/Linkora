@@ -53,6 +53,9 @@ namespace Linkora.Controllers
 
             bool shippingOnly = Request.Query["shipping_only"].FirstOrDefault() == "1";
 
+            var priceBounds = await _productRepository.GetPriceBoundsAsync(id, includeDescendants: true);
+            var priceMax = RoundUpPrice(Math.Max(priceBounds.Max, Math.Max(priceFrom ?? 0, priceTo ?? 0)));
+
             var result = await _productRepository.GetByCategoryAsync(id, includeDescendants: true, sort, filters, rangeFrom, rangeTo, city, q, page, priceFrom, priceTo, priceOnly, shippingOnly);
             await _productRepository.LoadMediaAsync(result.Items);
 
@@ -70,6 +73,7 @@ namespace Linkora.Controllers
             ViewBag.HasPriceSort = category.HasPrice;
             ViewBag.PriceFrom = priceFrom;
             ViewBag.PriceTo = priceTo;
+            ViewBag.PriceMax = priceMax;
             ViewBag.PriceOnly = priceOnly;
             ViewBag.ShippingOnly = shippingOnly;
             ViewBag.Filters = filters;
@@ -77,6 +81,15 @@ namespace Linkora.Controllers
             ViewBag.RangeTo = rangeTo;
             ViewBag.GoogleMapsApiKey = _configuration["GoogleMaps:ApiKey"];
             return View();
+        }
+
+        private static decimal RoundUpPrice(decimal value)
+        {
+            if (value <= 0) return 1000m;
+            var magnitude = (decimal)Math.Pow(10, Math.Floor(Math.Log10((double)value)));
+            var normalized = value / magnitude;
+            var nice = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+            return nice * magnitude;
         }
 
         [HttpGet]

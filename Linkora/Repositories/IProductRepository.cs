@@ -10,6 +10,7 @@ namespace Linkora.Repositories
         Task UpdateAsync(Product product, Dictionary<int, string> paramValues);
         Task<Dictionary<int, string>> GetParamValuesAsync(int productId);
         Task<Dictionary<string, int>> GetCountsByStatusAsync(int userId);
+        Task<(decimal Min, decimal Max)> GetPriceBoundsAsync(int rootCategoryId, bool includeDescendants = true);
         Task<PagedResult<Product>> GetByCategoryAsync(int rootCategoryId, bool includeDescendants = true, string sort = "new", Dictionary<int, List<string>>? filters = null, 
                                                Dictionary<int, decimal>? rangeFrom = null, Dictionary<int, decimal>? rangeTo = null, string? city = null, string? search = null, int page = 1, decimal? priceFrom = null, decimal? priceTo = null, bool priceOnly = false, bool shippingOnly = false); 
         Task<bool> CompleteDealAsync(int productId, int sellerId, int buyerId, bool includeArchived = false, bool? withDelivery = null);

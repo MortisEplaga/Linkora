@@ -86,6 +86,29 @@ namespace Linkora.Repositories
                 Total = total
             };
         }
+        public async Task<(decimal Min, decimal Max)> GetPriceBoundsAsync(int rootCategoryId, bool includeDescendants = true)
+        {
+            var cacheKey = $"price_bounds_{rootCategoryId}_{includeDescendants}";
+            if (_cache.TryGetValue(cacheKey, out (decimal Min, decimal Max) cached)) return cached;
+
+            var catCondition = includeDescendants
+                ? "INNER JOIN CategoryClosure cc ON cc.DescendantId = p.CategoryId AND cc.AncestorId = @RootCategoryId"
+                : "WHERE p.CategoryId = @RootCategoryId";
+            var whereKeyword = includeDescendants ? "WHERE" : "AND";
+
+            var sql = $@"SELECT MIN(p.Price), MAX(p.Price) FROM Products p {catCondition} {whereKeyword} (p.Status = 'active' OR p.Status IS NULL) AND p.Price IS NOT NULL";
+            var rows = await QueryAsync(sql,
+                r => (Min: r.IsDBNull(0) ? 0m : Math.Floor(r.GetDecimal(0)),
+                      Max: r.IsDBNull(1) ? 0m : Math.Ceiling(r.GetDecimal(1))),
+                p => p.AddWithValue("@RootCategoryId", rootCategoryId));
+
+            var bounds = rows.FirstOrDefault();
+            if (bounds == default) bounds = (0m, 1000m);
+            if (bounds.Max <= bounds.Min) bounds = (bounds.Min, bounds.Min + 1000m);
+            _cache.Set(cacheKey, bounds, TimeSpan.FromSeconds(45));
+            return bounds;
+        }
+
         private async Task<int> GetPromoCountCachedAsync(int rootCategoryId, bool includeDescendants, bool shippingOnly = false)
         {
             var cacheKey = $"promo_count_{rootCategoryId}_{includeDescendants}_{shippingOnly}";
