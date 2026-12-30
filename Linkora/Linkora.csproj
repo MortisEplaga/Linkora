@@ -4,6 +4,11 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
+		<SkiaSharpVersion>3.119.4</SkiaSharpVersion>
+		<!-- A portable publish has no RID. The production failure is linux-x64;
+		     override this property when publishing for another Linux architecture. -->
+		<SkiaSharpLinuxRuntimeIdentifier Condition="'$(SkiaSharpLinuxRuntimeIdentifier)' == '' and '$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('linux-'))">$(RuntimeIdentifier)</SkiaSharpLinuxRuntimeIdentifier>
+		<SkiaSharpLinuxRuntimeIdentifier Condition="'$(SkiaSharpLinuxRuntimeIdentifier)' == ''">linux-x64</SkiaSharpLinuxRuntimeIdentifier>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -13,8 +18,8 @@
 		<PackageReference Include="Microsoft.AspNetCore.Authentication.Google" Version="8.0.15" />
 		<PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="8.0.23" />
 		<PackageReference Include="MimeKit" Version="4.17.0" />
-		<PackageReference Include="SkiaSharp" Version="3.119.4" />
-		<PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
+		<PackageReference Include="SkiaSharp" Version="$(SkiaSharpVersion)" />
+		<PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="$(SkiaSharpVersion)" />
 		<PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
 		<PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
 	</ItemGroup>
@@ -22,5 +27,32 @@
 	<ItemGroup>
 	  <Folder Include="wwwroot\img\products\" />
 	</ItemGroup>
+
+	<!-- NativeAssets packages are restored on every platform, but a portable
+	     publish does not guarantee that the Linux binary reaches the folder that
+	     is uploaded to the server. Copy the matching binary explicitly and fail
+	     the publish instead of deploying an application that cannot load Skia. -->
+	<Target Name="CopySkiaSharpLinuxNativeAsset" AfterTargets="AfterPublish;Publish"
+	        Condition="'$(ShouldIncludeNativeSkiaSharp)' != 'False' and ('$(PublishDir)' != '' or '$(PublishUrl)' != '' or '$(PublishIntermediateOutputPath)' != '')">
+		<PropertyGroup>
+			<_SkiaSharpLinuxNativeAsset>$(NuGetPackageRoot)skiasharp.nativeassets.linux.nodependencies/$(SkiaSharpVersion)/runtimes/$(SkiaSharpLinuxRuntimeIdentifier)/native/libSkiaSharp.so</_SkiaSharpLinuxNativeAsset>
+		</PropertyGroup>
+		<ItemGroup>
+			<!-- CLI publish uses PublishDir. Visual Studio FileSystem publish also
+			     uses PublishUrl and an intermediate output directory. -->
+			<_SkiaSharpPublishDestination Include="$(PublishDir)" Condition="'$(PublishDir)' != ''" />
+			<_SkiaSharpPublishDestination Include="$(PublishUrl)" Condition="'$(PublishUrl)' != '' and ('$(PublishProtocol)' == '' or '$(PublishProtocol)' == 'FileSystem' or '$(WebPublishMethod)' == 'FileSystem')" />
+			<_SkiaSharpPublishDestination Include="$(PublishIntermediateOutputPath)" Condition="'$(PublishIntermediateOutputPath)' != ''" />
+		</ItemGroup>
+		<Error Condition="!Exists('$(_SkiaSharpLinuxNativeAsset)')"
+		       Text="SkiaSharp Linux native asset was not found at '$(_SkiaSharpLinuxNativeAsset)'. Restore packages and publish for the server RID (for example: dotnet publish -c Release -r linux-x64 --self-contained false)." />
+		<Message Importance="High" Text="Copying SkiaSharp Linux native asset to %(_SkiaSharpPublishDestination.FullPath)" />
+		<Copy SourceFiles="$(_SkiaSharpLinuxNativeAsset)"
+		      DestinationFolder="%(_SkiaSharpPublishDestination.FullPath)"
+		      SkipUnchangedFiles="false" />
+		<Copy SourceFiles="$(_SkiaSharpLinuxNativeAsset)"
+		      DestinationFolder="%(_SkiaSharpPublishDestination.FullPath)/runtimes/$(SkiaSharpLinuxRuntimeIdentifier)/native"
+		      SkipUnchangedFiles="false" />
+	</Target>
 
 </Project>
